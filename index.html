@@ -7,25 +7,63 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="hud">
-    <div id="rank">Ноунейм с района</div>
-    <div id="money">$0</div>
-    <div class="stats">
-      <span id="cps">$0/сек</span> • <span id="fans">0 фанатов</span>
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ КАК В ОРИГИНАЛЕ -->
+  <div class="top-hud">
+    <button class="icon-circle map-btn" id="btnMap" title="Локации">🗺️</button>
+
+    <div class="res-grid">
+      <div class="res-pill"><span>💵</span><b id="money">0</b></div>
+      <div class="res-pill"><span>🟨</span><b id="gold">10</b></div>
+      <div class="res-pill"><span>📈</span><b id="cps">0/S</b></div>
+      <div class="res-pill"><span>👥</span><b id="fans">0</b></div>
     </div>
+
+    <button class="icon-circle settings-btn" id="btnSettings" title="Настройки">⚙️</button>
   </div>
 
-  <!-- Живая сцена с красивой графикой -->
+  <!-- ШКАЛА МОЛНИИ (ЭНЕРГИЯ / ХАЙП) -->
+  <div class="energy-bar-wrap">
+    <div class="energy-icon">⚡</div>
+    <div class="energy-track"><div class="energy-fill" id="energyFill"></div></div>
+  </div>
+
+  <!-- ПЛАШКА ГЛАВЫ И КВЕСТА (СЛЕВА ВВЕРХУ) -->
+  <div class="quest-box" id="questBox">
+    <div class="quest-header" id="chapterTitle">Глава 1-1</div>
+    <div class="quest-progress-bg">
+      <div class="quest-progress-fill" id="questFill"></div>
+      <span id="questProgressText">0/10</span>
+    </div>
+    <div class="quest-desc" id="questDesc">Улучшите МИКРОФОН до ур. 10</div>
+  </div>
+
+  <!-- ИГРОВАЯ СЦЕНА (CANVAS) -->
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Нижнее меню прокачки -->
-  <div class="panel">
-    <div class="tabs">
-      <button class="tab active" data-tab="upgrades">Студия</button>
-      <button class="tab" data-tab="tracks">Релизы</button>
-      <button class="tab" data-tab="flex">Флекс</button>
+  <!-- БОКОВЫЕ КНОПКИ СЛЕВА И СПРАВА -->
+  <button class="side-btn left-bottom" id="btnTasks">📋<span>!</span></button>
+
+  <div class="right-buttons">
+    <button class="side-btn" id="btnMicQuick">🎤</button>
+    <button class="side-btn green-btn" id="btnStats">📊</button>
+  </div>
+
+  <!-- ВЫЕЗЖАЮЩЕЕ ОКНО ВКЛАДОК -->
+  <div class="drawer" id="drawer">
+    <div class="drawer-header">
+      <h3 id="drawerTitle">Студия и Недвижимость</h3>
+      <button class="close-drawer" id="closeDrawer">✖</button>
     </div>
-    <div id="listContainer" class="list"></div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+
+  <!-- НИЖНЯЯ ПАНЕЛЬ ИЗ 5 КНОПОК -->
+  <div class="bottom-nav">
+    <button class="nav-item" data-tab="crib">🏠</button>
+    <button class="nav-item" data-tab="music">📻</button>
+    <button class="nav-item" data-tab="style">👕</button>
+    <button class="nav-item" data-tab="battle">👄<span class="badge" id="battleBadge">1</span></button>
+    <button class="nav-item" data-tab="girls">👩</button>
   </div>
 
   <script src="game.js"></script>
