@@ -276,3 +276,168 @@ setInterval(() => {
 
 setInterval(() => localStorage.setItem("rapStarFullV2", JSON.stringify(state)), 3000);
 updateUI();
+if (Math.random() < 0.65) {
+state.money += win;
+state.fans += 60;
+state.energy = 100;
+alert(🔥 ПОБЕДА В БАТТЛЕ!\nТы зачитал огненный фристайл: +$${formatNum(win)}, +60 фанатов и MAX Хайп!);
+} else {
+alert("💀 Соперник перечитал тебя! Прокачай стиль и микрофон во вкладках 👕 и 🏠.");
+}
+updateTopHUD();
+};
+window.toggleMusic = function() {
+initAudio();
+musicOn = !musicOn;
+openDrawer("settings", true);
+};
+window.resetSave = function() {
+localStorage.removeItem("rapStarFullV3");
+state = JSON.parse(JSON.stringify(defaultState));
+updateTopHUD();
+openDrawer("settings", true);
+};
+// --- ОТКРЫТИЕ И ОБНОВЛЕНИЕ МЕНЮ ---
+const drawer = document.getElementById("drawer");
+const drawerTitle = document.getElementById("drawerTitle");
+const drawerBody = document.getElementById("drawerBody");
+const titlesMap = {
+crib: "🏠 Студия и Недвижимость",
+music: "📻 Треки, Клипы и Альбомы",
+style: "👕 Гардероб и Флекс",
+battle: "👄 Уличные Рэп-Баттлы",
+girls: "👩 Окружение и Свидания",
+tasks: "📋 Задания Главы",
+map: "🗺️ Локации города",
+settings: "⚙️ Настройки игры"
+};
+function openDrawer(mode, keepOpen = false) {
+initAudio();
+if (!keepOpen && currentDrawerMode === mode && drawer.classList.contains("open")) {
+closeDrawer();
+return;
+}
+currentDrawerMode = mode;
+drawerTitle.textContent = titlesMap[mode] || "Меню";
+// Подсветка активной нижней кнопки
+document.querySelectorAll(".nav-item").forEach(btn => {
+btn.classList.toggle("active", btn.dataset.tab === mode);
+});
+if (mode === "battle") {
+drawerBody.innerHTML = `
+
+
+🥊 Баттл 1 на 1 на районе
+Шанс победы 65% • Награда: +$${formatNum(Math.max(150, state.money * 0.35))} и +60 фанатов
+БАТТЛ!
+
+; } else if (mode === "tasks") { const target = state.chapter * 10; const done = state.micLevel >= target; drawerBody.innerHTML = 
+
+
+Глава ${state.chapter}-${state.stage}: Прокачка звука
+Улучшите МИКРОФОН до ур. \({target} (Сейчас: \){state.micLevel}/${target})
+<button class="action-btn" ${!done ? "disabled" : ""} onclick="claimQuest()">
+${done ? "Забрать +5 🟨" : "В процессе"}
+
+
+; } else if (mode === "map") { drawerBody.innerHTML = 
+
+📍 Подвальная студия (Текущая)Твоя стартовая точка. Доход: x1
+Открыто
+
+
+🏙️ Студия в центре ДетройтаТребуется: 5,000 фанатов
+Скоро
+
+; } else if (mode === "settings") { drawerBody.innerHTML = 
+
+🎵 Фоновый хип-хоп битВключить или выключить музыку в игре
+${musicOn ? "ВКЛ 🔊" : "ВЫКЛ 🔇"}
+
+
+🗑️ Сбросить прогрессНачать карьеру рэпера с самого начала
+Сброс
+
+; } else { // Вкладки с покупками (crib, music, style, girls) const items = state.upgrades.filter(u => u.cat === mode); drawerBody.innerHTML = items.map(u => 
+
+
+${u.name} (Ур. ${u.level})
+${u.desc}
+<button class="action-btn" ${state.money < u.cost ? "disabled" : ""} onclick="buyItem(${u.id})">
+$${formatNum(u.cost)}
+
+
+`).join("");
+}
+drawer.classList.add("open");
+}
+function closeDrawer() {
+drawer.classList.remove("open");
+document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+currentDrawerMode = null;
+}
+function refreshDrawerButtons() {
+if (!currentDrawerMode) return;
+const cards = drawerBody.querySelectorAll("[data-upgrade-id]");
+cards.forEach(card => {
+const id = Number(card.dataset.upgradeId);
+const u = state.upgrades.find(x => x.id === id);
+const btn = card.querySelector("button");
+if (u && btn) btn.disabled = state.money < u.cost;
+});
+}
+window.claimQuest = function() {
+const target = state.chapter * 10;
+if (state.micLevel >= target) {
+state.chapter++;
+state.gold += 5;
+updateTopHUD();
+openDrawer("tasks", true);
+}
+};
+// Привязка всех кнопок интерфейса
+document.querySelectorAll(".nav-item").forEach(btn => {
+btn.addEventListener("click", (e) => {
+e.stopPropagation();
+openDrawer(btn.dataset.tab);
+});
+});
+document.getElementById("closeDrawer").addEventListener("click", (e) => {
+e.stopPropagation();
+closeDrawer();
+});
+document.getElementById("btnTasks").addEventListener("click", () => openDrawer("tasks"));
+document.getElementById("questBox").addEventListener("click", () => openDrawer("tasks"));
+document.getElementById("btnMap").addEventListener("click", () => openDrawer("map"));
+document.getElementById("btnSettings").addEventListener("click", () => openDrawer("settings"));
+document.getElementById("btnMicQuick").addEventListener("click", () => buyItem(0));
+document.getElementById("btnStats").addEventListener("click", () => openDrawer("music"));
+// --- ОБНОВЛЕНИЕ ВЕРХНЕГО ИНТЕРФЕЙСА ---
+function updateTopHUD() {
+document.getElementById("money").textContent = "$" + formatNum(state.money);
+document.getElementById("gold").textContent = state.gold;
+document.getElementById("cps").textContent = "$" + formatNum(getCPS()) + "/сек";
+document.getElementById("fans").textContent = formatNum(state.fans) + " фанатов";
+document.getElementById("energyFill").style.width = state.energy + "%";
+const target = state.chapter * 10;
+const pct = Math.min(100, (state.micLevel / target) * 100);
+document.getElementById("chapterTitle").textContent = Глава ${state.chapter}-${state.stage};
+document.getElementById("questDesc").textContent = state.micLevel >= target
+? "Готово! Нажми, чтобы забрать +5 🟨!"
+: Улучшите МИКРОФОН до ур. ${target};
+document.getElementById("questProgressText").textContent = ${Math.min(state.micLevel, target)}/${target};
+document.getElementById("questFill").style.width = pct + "%";
+}
+// --- ПАССИВНЫЙ ДОХОД И СОХРАНЕНИЕ ---
+setInterval(() => {
+const cps = getCPS();
+if (cps > 0) {
+state.money += cps / 10;
+state.fans += (cps / 10) * 0.15;
+}
+if (state.energy > 0) state.energy = Math.max(0, state.energy - 0.8);
+updateTopHUD();
+if (currentDrawerMode) refreshDrawerButtons();
+}, 100);
+setInterval(() => localStorage.setItem("rapStarFullV3", JSON.stringify(state)), 3000);
+updateTopHUD();
