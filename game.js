@@ -1,427 +1,771 @@
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
+(function () {
+  'use strict';
 
-const assets = { bg: new Image(), rapper: new Image(), mic: new Image() };
-assets.bg.src = "bg-studio.webp";
-assets.rapper.src = "rapper.png";
-assets.mic.src = "mic.png";
+  const SAVE_KEY = 'rapStarDOMV5';
 
-// --- ХИП-ХОП БИТ (Web Audio API) ---
-let audioCtx = null;
-let musicOn = true;
-let beatInterval = null;
-let step = 0;
+  // --- СОСТОЯНИЕ ИГРЫ ---
+  const defaultState = {
+    money: 0,
+    gold: 10,
+    fans: 0,
+    energy: 40,
+    maxEnergy: 100,
+    tapPower: 1,
+    passiveIncome: 0,
+    critChance: 0.15,
+    critMult: 5,
+    locationIndex: 0,
+    chapterStep: 1,
+    chapterGoal: 10,
+    items: {
+      mic: { id: 'mic', tab: 'music', name: 'МИКРОФОН', icon: '🎤', level: 1, baseCost: 15, tapBonus: 1, incomeBonus: 0, visual: null },
+      speakers: { id: 'speakers', tab: 'music', name: 'СТУДИЙНЫЕ МОНИТОРЫ', icon: '🔊', level: 0, baseCost: 60, tapBonus: 2, incomeBonus: 3, visual: { emoji: '🔊', x: 16, y: 55 } },
+      beatmaker: { id: 'beatmaker', tab: 'music', name: 'БИТМЕЙКЕР', icon: '🎹', level: 0, baseCost: 250, tapBonus: 0, incomeBonus: 15, visual: { emoji: '🎹', x: 80, y: 56 } },
+      sofa: { id: 'sofa', tab: 'crib', name: 'КОЖАНЫЙ ДИВАН', icon: '🛋️', level: 0, baseCost: 120, tapBonus: 3, incomeBonus: 5, visual: { emoji: '🛋️', x: 18, y: 66 } },
+      platinum: { id: 'platinum', tab: 'crib', name: 'ПЛАТИНОВЫЙ ДИСК', icon: '💿', level: 0, baseCost: 600, tapBonus: 10, incomeBonus: 35, visual: { emoji: '💿', x: 78, y: 26 } },
+      chain: { id: 'chain', tab: 'style', name: 'ЗОЛОТАЯ ЦЕПЬ', icon: '⛓️', level: 0, baseCost: 90, tapBonus: 4, incomeBonus: 2, visual: { emoji: '⛓️', x: 50, y: 47 } },
+      glasses: { id: 'glasses', tab: 'style', name: 'ТЁМНЫЕ ОЧКИ', icon: '🕶️', level: 0, baseCost: 300, tapBonus: 12, incomeBonus: 8, visual: { emoji: '🕶️', x: 50, y: 36 } },
+      freestyle: { id: 'freestyle', tab: 'battle', name: 'УЛИЧНЫЙ БАТТЛ', icon: '🔥', level: 0, baseCost: 200, tapBonus: 8, incomeBonus: 10, visual: null },
+      hypeCrew: { id: 'hypeCrew', tab: 'girls', name: 'ГРУППА ПОДДЕРЖКИ', icon: '💃', level: 0, baseCost: 500, tapBonus: 15, incomeBonus: 30, visual: { emoji: '💃', x: 24, y: 60 } }
+    }
+  };
 
-function startMusic() {
-  if (!musicOn) return;
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  if (!audioCtx) audioCtx = new AC();
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  if (!beatInterval) {
-    beatInterval = setInterval(playBeatStep, 140);
+  let state = loadState();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      const parsed = JSON.parse(raw);
+      const merged = JSON.parse(JSON.stringify(defaultState));
+      Object.assign(merged, parsed);
+      if (parsed.items) {
+        for (const k in merged.items) {
+          if (parsed.items[k]) merged.items[k].level = parsed.items[k].level || 0;
+        }
+      }
+      recalcStats(merged);
+      return merged;
+    } catch (e) {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
   }
+
+  function saveState() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function recalcStats(st) {
+    let tap = 1;
+    let inc = 0;
+    for (const key in st.items) {
+      const it = st.items[key];
+      if (key === 'mic') {
+        tap += Math.max(0, it.level - 1) * it.tapBonus;
+      } else {
+        tap += it.level * it.tapBonus;
+        inc += it.level * it.incomeBonus;
+      }
+    }
+    st.tapPower = tap;
+    st.passiveIncome = inc;
+    st.chapterStep = Math.min(st.chapterGoal, st.items.mic.level);
+  }
+
+  function getItemCost(item) {
+    return Math.floor(item.baseCost * Math.pow(1.38, item.level));
+  }
+
+  function formatNum(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return Math.floor(n).toString();
+  }
+
+  // --- АУДИО (WEB AUDIO API ХИП-ХОП БИТ) ---
+  const BeatAudio = {
+    ctx: null,
+    isPlaying: false,
+    muted: false,
+    step: 0,
+    pulse: 0,
+    timer: null,
+
+    start() {
+      if (this.isPlaying) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.isPlaying = true;
+      this.timer = setInterval(() => this.tick(), 145);
+    },
+
+    tick() {
+      if (this.muted || !this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const s = this.step % 16;
+
+      // Kick
+      if (s === 0 || s === 3 || s === 6 || s === 10 || s === 12) {
+        this.playKick();
+        this.pulse = 1.0;
+      }
+      // Snare / Clap
+      if (s === 4 || s === 12) {
+        this.playSnare();
+        this.pulse = Math.max(this.pulse, 0.75);
+      }
+      // Hi-hat
+      if (s % 2 === 0 || s === 15) {
+        this.playHat();
+      }
+      // Bassline
+      if (s === 0 || s === 6 || s === 10) {
+        this.playBass(s === 10 ? 65.41 : 55.0);
+      }
+      this.step++;
+    },
+
+    playKick() {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    },
+
+    playSnare() {
+      const now = this.ctx.currentTime;
+      const bufSize = this.ctx.sampleRate * 0.11;
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 900;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(now);
+    },
+
+    playHat() {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(8500, now);
+      gain.gain.setValueAtTime(0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
+    },
+
+    playBass(freq) {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+  };
+
+  // --- ВИЗУАЛЬНЫЕ ЭФФЕКТЫ СЦЕНЫ ---
+  const SceneFX = {
+    eqBars: new Array(26).fill(8),
+    camFlashes: [],
+    bills: [],
+    decorLayer: null,
+    locations: [
+      { name: 'Гараж-студия', tint: 'rgba(0, 0, 0, 0.05)', accent: '#00ffaa' },
+      { name: 'Подпольный клуб', tint: 'rgba(138, 43, 226, 0.24)', accent: '#d966ff' },
+      { name: 'Ночной пентхаус', tint: 'rgba(0, 170, 255, 0.20)', accent: '#33ccff' },
+      { name: 'Стадион (Тур)', tint: 'rgba(255, 195, 0, 0.22)', accent: '#ffd700' }
+    ],
+
+    init() {
+      if (!this.decorLayer) {
+        this.decorLayer = document.createElement('div');
+        Object.assign(this.decorLayer.style, {
+          position: 'fixed',
+          inset: '0',
+          pointerEvents: 'none',
+          zIndex: '2'
+        });
+        document.body.appendChild(this.decorLayer);
+      }
+
+      // Восстановить купленные вещи на сцене
+      for (const k in state.items) {
+        const it = state.items[k];
+        if (it.level > 0 && it.visual) {
+          this.addPurchasedItemVisual(it.id, it.visual.emoji, it.visual.x, it.visual.y);
+        }
+      }
+
+      setInterval(() => {
+        if (Math.random() < 0.45) this.triggerCameraFlash();
+      }, 2600);
+    },
+
+    triggerCameraFlash() {
+      this.camFlashes.push({
+        x: Math.random() * window.innerWidth,
+        y: window.innerHeight * (0.18 + Math.random() * 0.45),
+        alpha: 0.92,
+        radius: 45 + Math.random() * 70
+      });
+    },
+
+    spawnFloatingText(x, y, text, isCrit) {
+      const el = document.createElement('div');
+      el.textContent = text;
+      Object.assign(el.style, {
+        position: 'fixed',
+        left: x + 'px',
+        top: y + 'px',
+        transform: 'translate(-50%, -50%) scale(' + (isCrit ? '0.65' : '0.9') + ')',
+        color: isCrit ? '#FFD700' : '#7CFC00',
+        fontWeight: '900',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: isCrit ? '26px' : '19px',
+        textShadow: isCrit ? '0 0 14px #FF4500, 2px 2px 0 #000' : '1px 2px 0 #000',
+        pointerEvents: 'none',
+        zIndex: '60',
+        transition: 'transform 0.55s cubic-bezier(0.18, 0.89, 0.32, 1.28), opacity 0.55s ease-out'
+      });
+      document.body.appendChild(el);
+
+      requestAnimationFrame(() => {
+        const shiftX = (Math.random() - 0.5) * 40;
+        el.style.transform = 'translate(calc(-50% + ' + shiftX + 'px), -105px) scale(' + (isCrit ? '1.3' : '1.05') + ')';
+        el.style.opacity = '0';
+      });
+      setTimeout(() => el.remove(), 580);
+    },
+
+    spawnBills(x, y, count) {
+      for (let i = 0; i < count; i++) {
+        this.bills.push({
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 9,
+          vy: -4 - Math.random() * 6,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          life: 1.0
+        });
+      }
+    },
+
+    addPurchasedItemVisual(itemId, emoji, leftPercent, topPercent) {
+      if (!this.decorLayer) return;
+      if (document.getElementById('fx-item-' + itemId)) return;
+
+      const item = document.createElement('div');
+      item.id = 'fx-item-' + itemId;
+      item.textContent = emoji;
+      Object.assign(item.style, {
+        position: 'absolute',
+left: leftPercent + '%',
+top: topPercent + '%',
+transform: 'translate(-50%, -50%) scale(0)',
+fontSize: '36px',
+filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.65))',
+transition: 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)'
+});
+this.decorLayer.appendChild(item);
+requestAnimationFrame(() => {
+item.style.transform = 'translate(-50%, -50%) scale(1)';
+});
+},
+cycleLocation() {
+state.locationIndex = (state.locationIndex + 1) % this.locations.length;
+saveState();
+this.triggerCameraFlash();
+return this.locations[state.locationIndex].name;
+},
+renderOnCanvas(ctx, w, h, beatPulse, isFullHype) {
+const loc = this.locations[state.locationIndex] || this.locations[0];
+// 1. Атмосферный фильтр локации
+ctx.fillStyle = loc.tint;
+ctx.fillRect(0, 0, w, h);
+// 2. Золотое свечение по краям при полном хайпе (>= 90% энергии)
+if (isFullHype) {
+const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, w * 0.78);
+grad.addColorStop(0, 'rgba(255, 215, 0, 0)');
+grad.addColorStop(1, 'rgba(255, 200, 0, ' + (0.28 + beatPulse * 0.22) + ')');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
 }
-
-function playBeatStep() {
-  if (!musicOn || !audioCtx || audioCtx.state !== "running") return;
-  const t = audioCtx.currentTime;
-
-  if ([0, 3, 6, 10].includes(step % 16)) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(140, t);
-    osc.frequency.exponentialRampToValueAtTime(45, t + 0.2);
-    g.gain.setValueAtTime(0.35, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.26);
-  }
-
-  if ([4, 12].includes(step % 16)) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(240, t);
-    osc.frequency.exponentialRampToValueAtTime(85, t + 0.12);
-    g.gain.setValueAtTime(0.22, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.14);
-  }
-
-  if (step % 2 === 0 || step % 16 === 15) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "square";
-    osc.frequency.setValueAtTime(6000, t);
-    g.gain.setValueAtTime(0.03, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.035);
-  }
-
-  const melody = [261.6, 0, 311.1, 0, 392.0, 0, 311.1, 0, 293.7, 0, 349.2, 0, 392.0, 0, 466.2, 0];
-  const note = melody[step % 16];
-  if (note > 0) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(note, t);
-    g.gain.setValueAtTime(0.08, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + 0.22);
-  }
-  step++;
+// 3. Эквалайзер под бит за спиной рэпера
+const barCount = this.eqBars.length;
+const barWidth = (w * 0.76) / barCount;
+const startX = w * 0.12;
+const baseY = h * 0.57;
+for (let i = 0; i < barCount; i++) {
+const arch = Math.sin((i / barCount) * Math.PI);
+const target = 8 + beatPulse * 72 * arch + Math.random() * 12;
+this.eqBars[i] += (target - this.eqBars[i]) * 0.3;
+ctx.fillStyle = isFullHype ? 'rgba(255, 215, 0, 0.6)' : loc.accent + '77';
+ctx.fillRect(startX + i * barWidth + 2, baseY - this.eqBars[i], Math.max(2, barWidth - 4), this.eqBars[i]);
 }
-
-// --- ДАННЫЕ ИГРЫ ---
-const defaultState = {
-  money: 0, gold: 10, fans: 0, energy: 25,
-  micLevel: 1, clickPower: 1, chapter: 1, stage: 1,
-  upgrades: [
-    { id: 0, cat: "crib", name: "🎤 Студийный микрофон", desc: "+$2 за каждый клик", cost: 15, val: 2, level: 1 },
-    { id: 1, cat: "crib", name: "🎛️ Звуковой пульт", desc: "+$6/сек пассивно", cost: 50, val: 6, level: 0 },
-    { id: 2, cat: "crib", name: "🛋️ VIP-диван в студии", desc: "+$25/сек пассивно", cost: 220, val: 25, level: 0 },
-    { id: 3, cat: "crib", name: "🏎️ Красный кабриолет", desc: "+$110/сек и фанаты", cost: 950, val: 110, level: 0 },
-
-    { id: 4, cat: "music", name: "💿 Уличный сингл", desc: "+$14/сек роялти", cost: 100, val: 14, level: 0 },
-    { id: 5, cat: "music", name: "🎬 Клип на районе", desc: "+$65/сек роялти", cost: 480, val: 65, level: 0 },
-    { id: 6, cat: "music", name: "🔥 Фит со звездой", desc: "+$300/сек роялти", cost: 2100, val: 300, level: 0 },
-    { id: 7, cat: "music", name: "🏆 Платиновый альбом", desc: "+$1.4K/сек роялти", cost: 9000, val: 1400, level: 0 },
-
-    { id: 8, cat: "style", name: "👟 Кроссовки Nike Air", desc: "+$5 за каждый клик", cost: 80, val: 5, level: 0 },
-    { id: 9, cat: "style", name: "🧥 Худи и наушники", desc: "+$18 за каждый клик", cost: 350, val: 18, level: 0 },
-    { id: 10, cat: "style", name: "⛓️ Золотая цепь", desc: "+$75 за каждый клик", cost: 1500, val: 75, level: 0 },
-    { id: 11, cat: "style", name: "💎 Грилзы с камнями", desc: "+$320 за каждый клик", cost: 6500, val: 320, level: 0 },
-
-    { id: 12, cat: "girls", name: "💃 Подруга из клуба", desc: "+$20/сек хайпа", cost: 180, val: 20, level: 0 },
-    { id: 13, cat: "girls", name: "📸 Модель в клипе", desc: "+$120/сек хайпа", cost: 1100, val: 120, level: 0 },
-    { id: 14, cat: "girls", name: "👑 Поп-дива рядом", desc: "+$600/сек хайпа", cost: 5200, val: 600, level: 0 }
-  ]
+// 4. Вспышки камер папарацци
+for (let i = this.camFlashes.length - 1; i >= 0; i--) {
+const f = this.camFlashes[i];
+const fg = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, f.radius);
+fg.addColorStop(0, 'rgba(255, 255, 255, ' + f.alpha + ')');
+fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+ctx.fillStyle = fg;
+ctx.beginPath();
+ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+ctx.fill();
+f.alpha -= 0.065;
+if (f.alpha <= 0) this.camFlashes.splice(i, 1);
+}
+},
+renderBills(ctx) {
+ctx.font = '24px system-ui, sans-serif';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+for (let i = this.bills.length - 1; i >= 0; i--) {
+const b = this.bills[i];
+b.x += b.vx;
+b.y += b.vy;
+b.vy += 0.35;
+b.rot += b.vRot;
+b.life -= 0.024;
+if (b.life <= 0) {
+this.bills.splice(i, 1);
+continue;
+}
+ctx.save();
+ctx.globalAlpha = Math.max(0, b.life);
+ctx.translate(b.x, b.y);
+ctx.rotate(b.rot);
+ctx.fillText('💵', 0, 0);
+ctx.restore();
+}
+}
 };
-
-let state = JSON.parse(localStorage.getItem("rapStarDOMV5")) || JSON.parse(JSON.stringify(defaultState));
-let floatingTexts = [];
-let flyingBills = [];
-let tapPop = 0;
-let animTime = 0;
-let currentMode = null;
-
-function resize() {
-  canvas.width = window.innerWidth * window.devicePixelRatio;
-  canvas.height = window.innerHeight * window.devicePixelRatio;
-}
-window.addEventListener("resize", resize);
-resize();
-
-// --- КЛИК ПО СЦЕНЕ ---
-canvas.addEventListener("pointerdown", (e) => {
-  startMusic();
-  const mult = state.energy >= 100 ? 2 : 1;
-  const gain = state.clickPower * mult;
-  state.money += gain;
-  state.fans += Math.ceil(gain * 0.25);
-  state.energy = Math.min(100, state.energy + 3);
-  tapPop = 1;
-
-  const dpr = window.devicePixelRatio;
-  const cx = e.clientX * dpr;
-  const cy = e.clientY * dpr;
-
-  floatingTexts.push({ x: cx, y: cy - 15 * dpr, text: "+$" + formatNum(gain), alpha: 1 });
-
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI * 2 * i) / 6 + (Math.random() * 0.5 - 0.25);
-    const speed = (4 + Math.random() * 6) * dpr;
-    flyingBills.push({
-      x: cx, y: cy,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 4 * dpr,
-      rot: Math.random() * Math.PI,
-      vRot: (Math.random() - 0.5) * 0.25,
-      size: (24 + Math.random() * 10) * dpr,
-      alpha: 1
-    });
-  }
-  updateHUD();
+// --- ЗАГРУЗКА КАРТИНОК И CANVAS ---
+const images = { bg: new Image(), rapper: new Image(), mic: new Image() };
+images.bg.src = 'bg-studio.webp';
+images.rapper.src = 'rapper.png';
+images.mic.src = 'mic.png';
+document.body.innerHTML = '';
+Object.assign(document.body.style, {
+margin: '0',
+padding: '0',
+overflow: 'hidden',
+backgroundColor: '#111',
+userSelect: 'none',
+webkitUserSelect: 'none',
+touchAction: 'manipulation',
+fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
 });
-
-// --- АНИМАЦИЯ CANVAS ---
-function renderLoop() {
-  animTime += 0.085;
-  tapPop *= 0.84;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  if (assets.bg.complete && assets.bg.naturalWidth > 0) {
-    const scale = Math.max(canvas.width / assets.bg.width, canvas.height / assets.bg.height);
-    const w = assets.bg.width * scale;
-    const h = assets.bg.height * scale;
-    ctx.drawImage(assets.bg, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-  }
-
-  if (assets.rapper.complete && assets.rapper.naturalWidth > 0) {
-    const baseSize = Math.min(canvas.width, canvas.height) * 0.72;
-    const bounceY = Math.sin(animTime * 1.5) * 8 - (tapPop * 24);
-    const tilt = Math.sin(animTime * 0.75) * 0.04;
-
-    ctx.save();
-    ctx.translate(canvas.width * 0.48, canvas.height * 0.89 + bounceY);
-    ctx.rotate(tilt);
-    ctx.scale(1 + tapPop * 0.06, 1 - tapPop * 0.05);
-    ctx.drawImage(assets.rapper, -baseSize / 2, -baseSize, baseSize, baseSize);
-    ctx.restore();
-  }
-
-  if (assets.mic.complete && assets.mic.naturalWidth > 0) {
-    const micSize = Math.min(canvas.width, canvas.height) * 0.23 * (1 + tapPop * 0.16);
-    ctx.drawImage(assets.mic, canvas.width * 0.62, canvas.height * 0.62 + Math.sin(animTime * 1.5) * 4, micSize, micSize);
-  }
-
-  const dpr = window.devicePixelRatio;
-  flyingBills.forEach((b, i) => {
-    b.x += b.vx; b.y += b.vy; b.vy += 0.35 * dpr;
-    b.rot += b.vRot; b.alpha -= 0.022;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, b.alpha);
-    ctx.translate(b.x, b.y);
-    ctx.rotate(b.rot);
-    ctx.font = b.size + "px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("💵", 0, 0);
-    ctx.restore();
-    if (b.alpha <= 0) flyingBills.splice(i, 1);
-  });
-
-  floatingTexts.forEach((p, i) => {
-    p.y -= 3 * dpr; p.alpha -= 0.025;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, p.alpha);
-    ctx.font = "900 " + (24 * dpr) + "px sans-serif";
-    ctx.textAlign = "center";
-    ctx.strokeStyle = "#000"; ctx.lineWidth = 5 * dpr;
-    ctx.strokeText(p.text, p.x, p.y);
-    ctx.fillStyle = "#4ade80";
-    ctx.fillText(p.text, p.x, p.y);
-    ctx.restore();
-    if (p.alpha <= 0) floatingTexts.splice(i, 1);
-  });
-
-  requestAnimationFrame(renderLoop);
-}
-renderLoop();
-
-function formatNum(n) {
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
-  return Math.floor(n);
-}
-
-function getCPS() {
-  const mult = state.energy >= 100 ? 2 : 1;
-  return state.upgrades.reduce((s, u) => (u.cat !== "style" && u.id !== 0) ? s + u.val * u.level : s, 0) * mult;
-}
-
-// --- СОЗДАНИЕ КАРТОЧЕК МЕНЮ ЧЕРЕЗ DOM (БЕЗ HTML-СТРОК) ---
-const drawer = document.getElementById("drawer");
-const drawerTitle = document.getElementById("drawerTitle");
-const drawerBody = document.getElementById("drawerBody");
-
-const titlesMap = {
-  crib: "🏠 Студия и Недвижимость",
-  music: "📻 Треки и Альбомы",
-  style: "👕 Гардероб и Флекс",
-  battle: "👄 Уличные Рэп-Баттлы",
-  girls: "👩 Окружение и Свидания",
-  tasks: "📋 Задания Главы",
-  map: "🗺️ Локации города",
-  settings: "⚙️ Настройки игры"
-};
-
-function makeCard(titleText, descText, btnText, disabled, onClickFn) {
-  const card = document.createElement("div");
-  card.className = "item-card";
-
-  const info = document.createElement("div");
-  const h4 = document.createElement("h4");
-  h4.textContent = titleText;
-  const p = document.createElement("p");
-  p.textContent = descText;
-  info.appendChild(h4);
-  info.appendChild(p);
-
-  const btn = document.createElement("button");
-  btn.className = "action-btn";
-  btn.textContent = btnText;
-  btn.disabled = disabled;
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    startMusic();
-    onClickFn();
-  });
-
-  card.appendChild(info);
-  card.appendChild(btn);
-  return card;
-}
-
-function openDrawer(mode, keepOpen) {
-  startMusic();
-  if (!keepOpen && currentMode === mode && drawer.classList.contains("open")) {
-    closeDrawer();
-    return;
-  }
-
-  currentMode = mode;
-  drawerTitle.textContent = titlesMap[mode] || "Меню";
-drawerBody.innerHTML = "";
-document.querySelectorAll(".nav-item").forEach(b => {
-b.classList.toggle("active", b.dataset.tab === mode);
+const canvas = document.createElement('canvas');
+Object.assign(canvas.style, {
+position: 'fixed',
+inset: '0',
+width: '100%',
+height: '100%',
+zIndex: '1'
 });
-if (mode === "battle") {
-const win = Math.floor(Math.max(150, state.money * 0.35));
-drawerBody.appendChild(makeCard(
-"🥊 Баттл 1 на 1 на районе",
-"Шанс 65% • Награда: +$" + formatNum(win) + " и +60 фанатов",
-"БАТТЛ!",
-false,
-() => {
-if (Math.random() < 0.65) {
-state.money += win;
-state.fans += 60;
-state.energy = 100;
-alert("🔥 ПОБЕДА! Награда: +$" + formatNum(win) + " и MAX Хайп!");
-} else {
-alert("💀 Соперник оказался сильнее! Прокачай микрофон и стиль.");
+document.body.appendChild(canvas);
+const ctx = canvas.getContext('2d');
+function resizeCanvas() {
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
 }
-updateHUD();
-openDrawer("battle", true);
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+// --- ПОСТРОЕНИЕ ИНТЕРФЕЙСА (ТОЛЬКО createElement) ---
+const uiRefs = {};
+function el(tag, styles, text, parent) {
+const node = document.createElement(tag);
+if (styles) Object.assign(node.style, styles);
+if (text !== undefined && text !== null) node.textContent = text;
+if (parent) parent.appendChild(node);
+return node;
 }
-));
-} else if (mode === "tasks") {
-const target = state.chapter * 10;
-const done = state.micLevel >= target;
-drawerBody.appendChild(makeCard(
-"Глава " + state.chapter + "-" + state.stage + ": Прокачка",
-"Улучшите МИКРОФОН до ур. " + target + " (" + state.micLevel + "/" + target + ")",
-done ? "Забрать +5 🟨" : "В процессе",
-!done,
-() => {
-state.chapter++;
-state.gold += 5;
-updateHUD();
-openDrawer("tasks", true);
+// Верхняя панель ресурсов
+const topHud = el('div', {
+position: 'fixed',
+top: '10px',
+left: '10px',
+right: '10px',
+display: 'flex',
+justifyContent: 'space-between',
+alignItems: 'center',
+gap: '6px',
+zIndex: '20',
+pointerEvents: 'none'
+}, null, document.body);
+function createResPill(emoji, initialText) {
+const pill = el('div', {
+background: 'rgba(15, 15, 22, 0.85)',
+border: '1px solid rgba(255,255,255,0.16)',
+borderRadius: '14px',
+padding: '5px 9px',
+color: '#fff',
+fontSize: '12px',
+fontWeight: '800',
+display: 'flex',
+alignItems: 'center',
+gap: '4px',
+boxShadow: '0 4px 10px rgba(0,0,0,0.4)'
+}, null, topHud);
+el('span', null, emoji, pill);
+const val = el('span', null, initialText, pill);
+return val;
 }
-));
-} else if (mode === "map") {
-drawerBody.appendChild(makeCard("📍 Подвальная студия", "Текущая локация • Доход x1", "Открыто", true, () => {}));
-drawerBody.appendChild(makeCard("🏙️ Центр Детройта", "Требуется 5,000 фанатов", "Скоро", true, () => {}));
-} else if (mode === "settings") {
-drawerBody.appendChild(makeCard(
-"🎵 Фоновый хип-хоп бит",
-"Музыка в игре (выключи беззвучный режим на iPhone)",
-musicOn ? "ВКЛ 🔊" : "ВЫКЛ 🔇",
-false,
-() => {
-musicOn = !musicOn;
-if (musicOn) startMusic();
-openDrawer("settings", true);
-}
-));
-drawerBody.appendChild(makeCard(
-"🗑️ Сброс прогресса",
-"Начать карьеру рэпера заново",
-"Сбросить",
-false,
-() => {
-localStorage.removeItem("rapStarDOMV5");
-state = JSON.parse(JSON.stringify(defaultState));
-updateHUD();
-openDrawer("settings", true);
-}
-));
-} else {
-const items = state.upgrades.filter(u => u.cat === mode);
-items.forEach(u => {
-drawerBody.appendChild(makeCard(
-u.name + " (Ур. " + u.level + ")",
-u.desc,
-"$" + formatNum(u.cost),
-state.money < u.cost,
-() => {
-if (state.money >= u.cost) {
-state.money -= u.cost;
-u.level++;
-if (u.id === 0) {
-state.micLevel++;
-state.clickPower += u.val;
-} else if (u.cat === "style") {
-state.clickPower += u.val;
-}
-u.cost = Math.ceil(u.cost * 1.45);
-updateHUD();
-openDrawer(mode, true);
-}
-}
-));
-});
-}
-drawer.classList.add("open");
-}
-function closeDrawer() {
-drawer.classList.remove("open");
-document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
-currentMode = null;
-}
-document.querySelectorAll(".nav-item").forEach(btn => {
-btn.addEventListener("click", (e) => {
+uiRefs.money = createResPill('💵', '$0');
+uiRefs.gold = createResPill('🟨', '10');
+uiRefs.income = createResPill('📈', '$0/сек');
+uiRefs.fans = createResPill('👥', '0');
+// Кнопка звука и смены локации
+const sideBtns = el('div', {
+position: 'fixed',
+top: '54px',
+right: '10px',
+display: 'flex',
+flexDirection: 'column',
+gap: '8px',
+zIndex: '20'
+}, null, document.body);
+const locBtn = el('button', {
+background: 'rgba(15, 15, 22, 0.88)',
+border: '1px solid rgba(255,255,255,0.25)',
+borderRadius: '12px',
+padding: '7px 10px',
+color: '#fff',
+fontSize: '12px',
+fontWeight: '700'
+}, '🗺 Локация', sideBtns);
+locBtn.addEventListener('click', (e) => {
 e.stopPropagation();
-openDrawer(btn.dataset.tab, false);
+const newLoc = SceneFX.cycleLocation();
+SceneFX.spawnFloatingText(window.innerWidth / 2, window.innerHeight * 0.25, newLoc, true);
 });
-});
-document.getElementById("closeDrawer").addEventListener("click", (e) => {
+const muteBtn = el('button', {
+background: 'rgba(15, 15, 22, 0.88)',
+border: '1px solid rgba(255,255,255,0.25)',
+borderRadius: '12px',
+padding: '7px 10px',
+color: '#fff',
+fontSize: '12px',
+fontWeight: '700'
+}, '🔊 Бит', sideBtns);
+muteBtn.addEventListener('click', (e) => {
 e.stopPropagation();
-closeDrawer();
+BeatAudio.start();
+BeatAudio.muted = !BeatAudio.muted;
+muteBtn.textContent = BeatAudio.muted ? '🔇 Тихо' : '🔊 Бит';
 });
-document.getElementById("btnTasks").addEventListener("click", () => openDrawer("tasks", false));
-document.getElementById("questBox").addEventListener("click", () => openDrawer("tasks", false));
-document.getElementById("btnMap").addEventListener("click", () => openDrawer("map", false));
-document.getElementById("btnSettings").addEventListener("click", () => openDrawer("settings", false));
-document.getElementById("btnMicQuick").addEventListener("click", () => openDrawer("crib", false));
-document.getElementById("btnStats").addEventListener("click", () => openDrawer("music", false));
+// Плашка Главы 1-1
+const questBox = el('div', {
+position: 'fixed',
+top: '54px',
+left: '10px',
+background: 'rgba(15, 15, 22, 0.88)',
+border: '1px solid rgba(255, 215, 0, 0.35)',
+borderRadius: '14px',
+padding: '8px 12px',
+color: '#fff',
+fontSize: '12px',
+zIndex: '20',
+pointerEvents: 'none',
+maxWidth: '210px'
+}, null, document.body);
+uiRefs.questTitle = el('div', { fontWeight: '800', color: '#FFD700', marginBottom: '2px' }, 'Глава 1-1 (1/10)', questBox);
+uiRefs.questDesc = el('div', { fontSize: '11px', opacity: '0.9' }, 'Улучшите МИКРОФОН до ур. 10', questBox);
+// Шкала энергии / хайпа
+const energyWrap = el('div', {
+position: 'fixed',
+bottom: '82px',
+left: '16px',
+right: '16px',
+height: '18px',
+background: 'rgba(0,0,0,0.75)',
+border: '1px solid rgba(255,255,255,0.2)',
+borderRadius: '10px',
+overflow: 'hidden',
+zIndex: '20',
+pointerEvents: 'none'
+}, null, document.body);
+uiRefs.energyFill = el('div', {
+height: '100%',
+width: '40%',
+background: 'linear-gradient(90deg, #00e676, #ffd700)',
+transition: 'width 0.12s ease-out'
+}, null, energyWrap);
+uiRefs.energyLabel = el('div', {
+position: 'absolute',
+inset: '0',
+display: 'flex',
+alignItems: 'center',
+justifyContent: 'center',
+fontSize: '11px',
+fontWeight: '800',
+color: '#fff',
+textShadow: '1px 1px 0 #000'
+}, '⚡ ХАЙП 40%', energyWrap);
+// Выдвижное меню магазина
+const shopDrawer = el('div', {
+position: 'fixed',
+left: '10px',
+right: '10px',
+bottom: '76px',
+maxHeight: '46vh',
+background: 'rgba(18, 18, 26, 0.96)',
+border: '1px solid rgba(255,255,255,0.18)',
+borderRadius: '18px',
+padding: '12px',
+display: 'none',
+flexDirection: 'column',
+gap: '8px',
+zIndex: '30',
+boxShadow: '0 -8px 25px rgba(0,0,0,0.7)'
+}, null, document.body);
+const shopHeader = el('div', {
+display: 'flex',
+justifyContent: 'space-between',
+alignItems: 'center',
+color: '#fff',
+fontWeight: '800',
+fontSize: '15px'
+}, null, shopDrawer);
+uiRefs.shopTitle = el('span', null, 'Меню', shopHeader);
+const closeShopBtn = el('button', {
+background: 'rgba(255,255,255,0.12)',
+border: 'none',
+borderRadius: '8px',
+color: '#fff',
+padding: '4px 10px',
+fontWeight: '800',
+fontSize: '14px'
+}, '✖', shopHeader);
+const shopList = el('div', {
+display: 'flex',
+flexDirection: 'column',
+gap: '8px',
+overflowY: 'auto'
+}, null, shopDrawer);
+let activeTab = null;
+closeShopBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+activeTab = null;
+shopDrawer.style.display = 'none';
+});
+function renderShopItems(tabId) {
+shopList.innerHTML = '';
+const titles = { crib: '🏠 Студия и Дом', music: '📻 Музыка и Звук', style: '👕 Стиль и Имидж', battle: '👄 Баттлы', girls: '👩 Тусовка' };
+uiRefs.shopTitle.textContent = titles[tabId] || 'Меню';
+for (const key in state.items) {
+const item = state.items[key];
+if (item.tab !== tabId) continue;
+const cost = getItemCost(item);
+const card = el('div', {
+display: 'flex',
+justifyContent: 'space-between',
+alignItems: 'center',
+background: 'rgba(255,255,255,0.06)',
+borderRadius: '12px',
+padding: '10px'
+}, null, shopList);
+const left = el('div', { display: 'flex', alignItems: 'center', gap: '10px', color: '#fff' }, null, card);
+el('div', { fontSize: '26px' }, item.icon, left);
+const info = el('div', null, null, left);
+el('div', { fontWeight: '800', fontSize: '13px' }, item.name + ' (Ур. ' + item.level + ')', info);
+el('div', { fontSize: '11px', color: '#aaa' }, '+$' + item.tapBonus + '/тап | +$' + item.incomeBonus + '/сек', info);
+const buyBtn = el('button', {
+background: state.money >= cost ? '#00c853' : '#333',
+color: state.money >= cost ? '#fff' : '#888',
+border: 'none',
+borderRadius: '10px',
+padding: '8px 12px',
+fontWeight: '800',
+fontSize: '12px'
+}, '$' + formatNum(cost), card);
+buyBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+const currentCost = getItemCost(item);
+if (state.money < currentCost) return;
+state.money -= currentCost;
+item.level += 1;
+state.fans += item.level * 5;
+recalcStats(state);
+saveState();
+if (item.visual) {
+SceneFX.addPurchasedItemVisual(item.id, item.visual.emoji, item.visual.x, item.visual.y);
+}
+SceneFX.triggerCameraFlash();
+renderShopItems(tabId);
+updateHUD();
+});
+}
+}
+// Нижняя панель из 5 вкладок
+const bottomBar = el('div', {
+position: 'fixed',
+bottom: '10px',
+left: '10px',
+right: '10px',
+height: '58px',
+background: 'rgba(15, 15, 22, 0.94)',
+border: '1px solid rgba(255,255,255,0.16)',
+borderRadius: '16px',
+display: 'flex',
+justifyContent: 'space-around',
+alignItems: 'center',
+zIndex: '25'
+}, null, document.body);
+const tabs = [
+{ id: 'crib', icon: '🏠', label: 'Хата' },
+{ id: 'music', icon: '📻', label: 'Звук' },
+{ id: 'style', icon: '👕', label: 'Стиль' },
+{ id: 'battle', icon: '👄', label: 'Баттл' },
+{ id: 'girls', icon: '👩', label: 'Туса' }
+];
+tabs.forEach((t) => {
+const btn = el('button', {
+background: 'transparent',
+border: 'none',
+color: '#fff',
+display: 'flex',
+flexDirection: 'column',
+alignItems: 'center',
+gap: '2px',
+fontSize: '11px',
+fontWeight: '700'
+}, null, bottomBar);
+el('span', { fontSize: '20px' }, t.icon, btn);
+el('span', null, t.label, btn);
+btn.addEventListener('click', (e) => {
+e.stopPropagation();
+BeatAudio.start();
+if (activeTab === t.id) {
+activeTab = null;
+shopDrawer.style.display = 'none';
+} else {
+activeTab = t.id;
+renderShopItems(t.id);
+shopDrawer.style.display = 'flex';
+}
+});
+});
 function updateHUD() {
-document.getElementById("money").textContent = "$" + formatNum(state.money);
-document.getElementById("gold").textContent = state.gold;
-document.getElementById("cps").textContent = "$" + formatNum(getCPS()) + "/сек";
-document.getElementById("fans").textContent = formatNum(state.fans) + " фанатов";
-document.getElementById("energyFill").style.width = state.energy + "%";
-const target = state.chapter * 10;
-const pct = Math.min(100, (state.micLevel / target) * 100);
-document.getElementById("chapterTitle").textContent = "Глава " + state.chapter + "-" + state.stage;
-document.getElementById("questDesc").textContent = state.micLevel >= target
-? "Готово! Нажми, чтобы забрать +5 🟨!"
-: "Улучшите МИКРОФОН до ур. " + target;
-document.getElementById("questProgressText").textContent = Math.min(state.micLevel, target) + "/" + target;
-document.getElementById("questFill").style.width = pct + "%";
-if (currentMode && ["crib", "music", "style", "girls"].includes(currentMode)) {
-const items = state.upgrades.filter(u => u.cat === currentMode);
-const btns = drawerBody.querySelectorAll("button");
-items.forEach((u, idx) => {
-if (btns[idx]) btns[idx].disabled = state.money < u.cost;
+uiRefs.money.textContent = '$' + formatNum(state.money);
+uiRefs.gold.textContent = formatNum(state.gold);
+uiRefs.income.textContent = '$' + formatNum(state.passiveIncome) + '/сек';
+uiRefs.fans.textContent = formatNum(state.fans);
+const pct = Math.min(100, Math.floor((state.energy / state.maxEnergy) * 100));
+uiRefs.energyFill.style.width = pct + '%';
+uiRefs.energyLabel.textContent = (pct >= 90 ? '🔥 ПОЛНЫЙ ХАЙП ' : '⚡ ХАЙП ') + pct + '%';
+uiRefs.questTitle.textContent = 'Глава 1-1 (' + state.chapterStep + '/' + state.chapterGoal + ')';
+if (state.chapterStep >= state.chapterGoal) {
+uiRefs.questDesc.textContent = '✅ Цель выполнена! Качайся дальше!';
+}
+}
+// --- ОБРАБОТКА ТАПА ПО СЦЕНЕ ---
+let rapperJump = 0;
+function handleTap(clientX, clientY) {
+BeatAudio.start();
+rapperJump = 1.0;
+state.energy = Math.min(state.maxEnergy, state.energy + 4);
+const isFullHype = state.energy >= 90;
+const isCrit = Math.random() < state.critChance;
+let gain = state.tapPower * (isFullHype ? 2 : 1);
+if (isCrit) gain *= state.critMult;
+state.money += gain;
+state.fans += isCrit ? 3 : 1;
+SceneFX.spawnBills(clientX, clientY, isCrit ? 6 : 2);
+SceneFX.spawnFloatingText(clientX, clientY - 15, (isCrit ? 'CRIT! +$' : '+$') + formatNum(gain), isCrit);
+if (isCrit) {
+SceneFX.triggerCameraFlash();
+}
+updateHUD();
+if (activeTab) renderShopItems(activeTab);
+}
+canvas.addEventListener('pointerdown', (e) => {
+handleTap(e.clientX, e.clientY);
 });
-}
-}
+// --- ПАССИВНЫЙ ДОХОД И АВТОСОХРАНЕНИЕ ---
 setInterval(() => {
-const cps = getCPS();
-if (cps > 0) {
-state.money += cps / 10;
-state.fans += (cps / 10) * 0.15;
+if (state.passiveIncome > 0) {
+state.money += state.passiveIncome / 4;
 }
-if (state.energy > 0) state.energy = Math.max(0, state.energy - 0.8);
+state.energy = Math.max(0, state.energy - 1.2);
 updateHUD();
-}, 100);
-setInterval(() => localStorage.setItem("rapStarDOMV5", JSON.stringify(state)), 3000);
+}, 250);
+setInterval(() => {
+saveState();
+}, 5000);
+// --- ГЛАВНЫЙ ЦИКЛ ОТРИСОВКИ CANVAS ---
+SceneFX.init();
 updateHUD();
+function gameLoop() {
+const w = canvas.width;
+const h = canvas.height;
+BeatAudio.pulse *= 0.88;
+rapperJump *= 0.84;
+ctx.clearRect(0, 0, w, h);
+// 1. Фон студии
+if (images.bg.complete && images.bg.naturalWidth > 0) {
+const scale = Math.max(w / images.bg.naturalWidth, h / images.bg.naturalHeight);
+const bw = images.bg.naturalWidth * scale;
+const bh = images.bg.naturalHeight * scale;
+ctx.drawImage(images.bg, (w - bw) / 2, (h - bh) / 2, bw, bh);
+} else {
+ctx.fillStyle = '#1c1829';
+ctx.fillRect(0, 0, w, h);
+}
+// 2. Визуальные эффекты (локация, свечение хайпа, эквалайзер, вспышки)
+const isFullHype = state.energy >= 90;
+SceneFX.renderOnCanvas(ctx, w, h, BeatAudio.pulse, isFullHype);
+// 3. Рэпер (качает под бит + подпрыгивает при тапе)
+const bounceY = Math.sin(Date.now() * 0.008) * 4 - BeatAudio.pulse * 10 - rapperJump * 24;
+const scaleX = 1 + BeatAudio.pulse * 0.03;
+const scaleY = 1 - BeatAudio.pulse * 0.02 + rapperJump * 0.05;
+if (images.rapper.complete && images.rapper.naturalWidth > 0) {
+const rw = Math.min(w * 0.56, 250) * scaleX;
+const rh = rw * (images.rapper.naturalHeight / images.rapper.naturalWidth) * scaleY;
+ctx.drawImage(images.rapper, w * 0.5 - rw * 0.5, h * 0.62 - rh * 0.5 + bounceY, rw, rh);
+}
+// 4. Микрофон рядом
+if (images.mic.complete && images.mic.naturalWidth > 0) {
+const mw = Math.min(w * 0.22, 95);
+const mh = mw * (images.mic.naturalHeight / images.mic.naturalWidth);
+ctx.drawImage(images.mic, w * 0.68 - mw * 0.5, h * 0.64 - mh * 0.5 + bounceY * 0.5, mw, mh);
+}
+// 5. Вылетающие купюры
+SceneFX.renderBills(ctx);
+requestAnimationFrame(gameLoop);
+}
+requestAnimationFrame(gameLoop);
+})();
