@@ -3,9 +3,10 @@ const ctx = canvas.getContext("2d");
 
 // Загрузка картинок из папки assets
 const assets = { bg: new Image(), rapper: new Image(), mic: new Image() };
-assets.bg.src = "assets/bg-studio.webp";
-assets.rapper.src = "assets/rapper.webp";
-assets.mic.src = "assets/mic.webp";
+assets.bg.src = "bg-studio.webp";
+assets.rapper.src = "rapper.png";
+assets.mic.src = "mic.png";
+
 
 let state = JSON.parse(localStorage.getItem("rapStarPro")) || {
   money: 0, fans: 0, clickPower: 1,
