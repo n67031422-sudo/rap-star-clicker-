@@ -7,40 +7,40 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- ВЕРХНЯЯ ПАНЕЛЬ КАК В ОРИГИНАЛЕ -->
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
   <div class="top-hud">
-    <button class="icon-circle map-btn" id="btnMap" title="Локации">🗺️</button>
+    <button class="icon-circle map-btn" id="btnMap">🗺️</button>
 
     <div class="res-grid">
-      <div class="res-pill"><span>💵</span><b id="money">0</b></div>
+      <div class="res-pill"><span>💵</span><b id="money">$0</b></div>
       <div class="res-pill"><span>🟨</span><b id="gold">10</b></div>
-      <div class="res-pill"><span>📈</span><b id="cps">0/S</b></div>
+      <div class="res-pill"><span>📈</span><b id="cps">$0/сек</b></div>
       <div class="res-pill"><span>👥</span><b id="fans">0</b></div>
     </div>
 
-    <button class="icon-circle settings-btn" id="btnSettings" title="Настройки">⚙️</button>
+    <button class="icon-circle settings-btn" id="btnSettings">⚙️</button>
   </div>
 
-  <!-- ШКАЛА МОЛНИИ (ЭНЕРГИЯ / ХАЙП) -->
+  <!-- ШКАЛА ЭНЕРГИИ / ХАЙПА -->
   <div class="energy-bar-wrap">
     <div class="energy-icon">⚡</div>
     <div class="energy-track"><div class="energy-fill" id="energyFill"></div></div>
   </div>
 
-  <!-- ПЛАШКА ГЛАВЫ И КВЕСТА (СЛЕВА ВВЕРХУ) -->
+  <!-- ПЛАШКА ГЛАВЫ И КВЕСТА -->
   <div class="quest-box" id="questBox">
     <div class="quest-header" id="chapterTitle">Глава 1-1</div>
     <div class="quest-progress-bg">
       <div class="quest-progress-fill" id="questFill"></div>
-      <span id="questProgressText">0/10</span>
+      <span id="questProgressText">1/10</span>
     </div>
     <div class="quest-desc" id="questDesc">Улучшите МИКРОФОН до ур. 10</div>
   </div>
 
-  <!-- ИГРОВАЯ СЦЕНА (CANVAS) -->
+  <!-- ИГРОВАЯ СЦЕНА -->
   <canvas id="gameCanvas"></canvas>
 
-  <!-- БОКОВЫЕ КНОПКИ СЛЕВА И СПРАВА -->
+  <!-- БОКОВЫЕ КНОПКИ -->
   <button class="side-btn left-bottom" id="btnTasks">📋<span>!</span></button>
 
   <div class="right-buttons">
@@ -48,10 +48,10 @@
     <button class="side-btn green-btn" id="btnStats">📊</button>
   </div>
 
-  <!-- ВЫЕЗЖАЮЩЕЕ ОКНО ВКЛАДОК -->
+  <!-- ВЫЕЗЖАЮЩЕЕ ОКНО МЕНЮ -->
   <div class="drawer" id="drawer">
     <div class="drawer-header">
-      <h3 id="drawerTitle">Студия и Недвижимость</h3>
+      <h3 id="drawerTitle">Меню</h3>
       <button class="close-drawer" id="closeDrawer">✖</button>
     </div>
     <div class="drawer-body" id="drawerBody"></div>
@@ -62,7 +62,7 @@
     <button class="nav-item" data-tab="crib">🏠</button>
     <button class="nav-item" data-tab="music">📻</button>
     <button class="nav-item" data-tab="style">👕</button>
-    <button class="nav-item" data-tab="battle">👄<span class="badge" id="battleBadge">1</span></button>
+    <button class="nav-item" data-tab="battle">👄<span class="badge">1</span></button>
     <button class="nav-item" data-tab="girls">👩</button>
   </div>
 
