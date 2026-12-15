@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Rap Star: Idle Clicker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="hud">
+    <div id="rank">Ноунейм с района</div>
+    <div id="money">$0</div>
+    <div class="stats">
+      <span id="cps">$0/сек</span> • <span id="fans">0 фанатов</span>
+    </div>
+  </div>
+
+  <!-- Живая сцена с красивой графикой -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Нижнее меню прокачки -->
+  <div class="panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="upgrades">Студия</button>
+      <button class="tab" data-tab="tracks">Релизы</button>
+      <button class="tab" data-tab="flex">Флекс</button>
+    </div>
+    <div id="listContainer" class="list"></div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
