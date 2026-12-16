@@ -61,7 +61,7 @@
     stage: 1,
     activeTab: "music",
     menuOpen: false,
-    soundOn: false,
+    soundOn: true,
     upgrades: {
       mic: 1,
       beat: 1,
@@ -178,7 +178,6 @@
     return Math.floor(base * Math.pow(mult, key === "girl" ? lvl : lvl - 1));
   }
 
-  // Вырезка белого фона (flood-fill от краёв) и водяного знака
   function removeWhiteBackground(img, cropBottomRightWatermark, featherEdges) {
     var w = img.naturalWidth || img.width;
     var h = img.naturalHeight || img.height;
@@ -330,7 +329,7 @@
 
     try {
       var imgData = videoWorkCtx.getImageData(0, 0, w, h);
-var data = imgData.data;
+      var data = imgData.data;
 var wmX = Math.floor(w * 0.72);
 var wmY = Math.floor(h * 0.88);
 for (var y = wmY; y < h; y++) {
@@ -497,18 +496,15 @@ loadAssetWithFallback("carNew", ASSET_CANDIDATES.carNew, function (img) {
 processedSprites.carNew = removeWhiteBackground(img, false, true);
 });
 }
-// Детализированный старый микрофон на стойке (1-й уровень)
 function drawFallbackMicOld(ctx, x, y, h) {
 ctx.save();
 ctx.translate(x, y);
 var scale = h / 190;
 ctx.scale(scale, scale);
-// Тень под стойкой
 ctx.fillStyle = "rgba(0,0,0,0.4)";
 ctx.beginPath();
 ctx.ellipse(0, 2, 32, 8, 0, 0, Math.PI * 2);
 ctx.fill();
-// Тяжёлая чугунная база
 var baseGrad = ctx.createLinearGradient(-28, -8, 28, 4);
 baseGrad.addColorStop(0, "#191d24");
 baseGrad.addColorStop(0.5, "#3d4452");
@@ -517,20 +513,16 @@ ctx.fillStyle = baseGrad;
 ctx.beginPath();
 ctx.ellipse(0, 0, 28, 7, 0, 0, Math.PI * 2);
 ctx.fill();
-// Металлическая стойка с бликом
 var poleGrad = ctx.createLinearGradient(-3, 0, 3, 0);
 poleGrad.addColorStop(0, "#2b303a");
 poleGrad.addColorStop(0.5, "#8b95a6");
 poleGrad.addColorStop(1, "#22262e");
 ctx.fillStyle = poleGrad;
 ctx.fillRect(-3, -142, 6, 142);
-// Муфта регулировки высоты
 ctx.fillStyle = "#14171c";
 ctx.fillRect(-6, -85, 12, 10);
-// Держатель микрофона
 ctx.fillStyle = "#181c22";
 ctx.fillRect(-7, -150, 14, 15);
-// Сам динамический микрофон
 ctx.save();
 ctx.translate(0, -152);
 ctx.rotate(-0.38);
@@ -542,7 +534,6 @@ ctx.fillStyle = bodyGrad;
 ctx.beginPath();
 ctx.roundRect(-6, -20, 12, 26, 4);
 ctx.fill();
-// Металлическая сетка-голова
 var headGrad = ctx.createRadialGradient(-3, -27, 2, 0, -25, 13);
 headGrad.addColorStop(0, "#d0d7e3");
 headGrad.addColorStop(0.6, "#7b8494");
@@ -551,7 +542,6 @@ ctx.fillStyle = headGrad;
 ctx.beginPath();
 ctx.arc(0, -25, 12, 0, Math.PI * 2);
 ctx.fill();
-// Ободок сетки
 ctx.strokeStyle = "#1c2026";
 ctx.lineWidth = 2.5;
 ctx.beginPath();
@@ -561,16 +551,13 @@ ctx.stroke();
 ctx.restore();
 ctx.restore();
 }
-// Детализированная старая ржавая машина (1-й уровень)
 function drawFallbackCarOld(ctx, x, y, w, h) {
 ctx.save();
 ctx.translate(x, y);
-// Тень под машиной
 ctx.fillStyle = "rgba(0,0,0,0.45)";
 ctx.beginPath();
 ctx.ellipse(0, 2, w * 0.46, h * 0.13, 0, 0, Math.PI * 2);
 ctx.fill();
-// Нижний кузов (выцветший коричнево-бежевый с градиентом)
 var bodyGrad = ctx.createLinearGradient(0, -h * 0.52, 0, -h * 0.12);
 bodyGrad.addColorStop(0, "#8c735b");
 bodyGrad.addColorStop(0.55, "#6e5844");
@@ -579,13 +566,11 @@ ctx.fillStyle = bodyGrad;
 ctx.beginPath();
 ctx.roundRect(-w * 0.45, -h * 0.5, w * 0.9, h * 0.36, 12);
 ctx.fill();
-// Пятна ржавчины на кузове
 ctx.fillStyle = "rgba(110, 48, 22, 0.55)";
 ctx.beginPath();
 ctx.ellipse(-w * 0.15, -h * 0.25, w * 0.08, h * 0.05, 0.2, 0, Math.PI * 2);
 ctx.ellipse(w * 0.22, -h * 0.22, w * 0.07, h * 0.04, -0.3, 0, Math.PI * 2);
 ctx.fill();
-// Крыша салона
 var roofGrad = ctx.createLinearGradient(0, -h * 0.82, 0, -h * 0.48);
 roofGrad.addColorStop(0, "#7d6650");
 roofGrad.addColorStop(1, "#5c4938");
@@ -593,7 +578,6 @@ ctx.fillStyle = roofGrad;
 ctx.beginPath();
 ctx.roundRect(-w * 0.28, -h * 0.8, w * 0.54, h * 0.34, 14);
 ctx.fill();
-// Стёкла с отражением
 var glassGrad = ctx.createLinearGradient(0, -h * 0.76, 0, -h * 0.52);
 glassGrad.addColorStop(0, "#9ab6cc");
 glassGrad.addColorStop(1, "#52697a");
@@ -602,7 +586,6 @@ ctx.beginPath();
 ctx.roundRect(-w * 0.23, -h * 0.74, w * 0.2, h * 0.22, 5);
 ctx.roundRect(w * 0.01, -h * 0.74, w * 0.2, h * 0.22, 5);
 ctx.fill();
-// Бамперы и фара
 ctx.fillStyle = "#9da3ad";
 ctx.fillRect(-w * 0.47, -h * 0.24, w * 0.06, h * 0.09);
 ctx.fillRect(w * 0.41, -h * 0.24, w * 0.06, h * 0.09);
@@ -610,7 +593,6 @@ ctx.fillStyle = "#ffe082";
 ctx.beginPath();
 ctx.arc(-w * 0.44, -h * 0.36, h * 0.05, 0, Math.PI * 2);
 ctx.fill();
-// Колёсные арки и колёса
 var wheelPositions = new Array(-w * 0.28, w * 0.28);
 for (var wi = 0; wi < wheelPositions.length; wi++) {
 var wx = wheelPositions[wi];
@@ -631,37 +613,53 @@ ctx.fill();
 }
 ctx.restore();
 }
-// Встроенный хип-хоп бит на Web Audio API
+// Надёжный Web Audio хип-хоп бит с разблокировкой на iOS/мобильных браузерах
 var audioCtx = null;
 var beatTimer = null;
 var beatStep = 0;
 var beatPulse = 0;
-function initAudio() {
+function unlockAndStartAudio() {
+if (!state.soundOn) return;
 if (!audioCtx) {
 var AudioContextClass = window.AudioContext || window.webkitAudioContext;
 if (AudioContextClass) {
 audioCtx = new AudioContextClass();
 }
 }
-if (audioCtx && audioCtx.state === "suspended") {
-audioCtx.resume();
+if (audioCtx) {
+if (audioCtx.state === "suspended") {
+audioCtx.resume().catch(function () {});
+}
+// Короткий неслышимый импульс для разблокировки звука на iPhone
+try {
+var silentBuf = audioCtx.createBuffer(1, 1, 22050);
+var src = audioCtx.createBufferSource();
+src.buffer = silentBuf;
+src.connect(audioCtx.destination);
+src.start(0);
+} catch (e) {}
 }
 if (!beatTimer && audioCtx) {
-state.soundOn = true;
 beatTimer = setInterval(playBeatStep, 165);
+playBeatStep();
 }
 }
 function playBeatStep() {
 if (!audioCtx || !state.soundOn) return;
+if (audioCtx.state === "suspended") {
+audioCtx.resume().catch(function () {});
+return;
+}
 var now = audioCtx.currentTime;
 var step = beatStep % 16;
+// Kick
 if (step === 0 || step === 3 || step === 7 || step === 10) {
 var osc = audioCtx.createOscillator();
 var gain = audioCtx.createGain();
 osc.type = "sine";
-osc.frequency.setValueAtTime(140, now);
+osc.frequency.setValueAtTime(145, now);
 osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
-gain.gain.setValueAtTime(0.45, now);
+gain.gain.setValueAtTime(0.5, now);
 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 osc.connect(gain);
 gain.connect(audioCtx.destination);
@@ -669,6 +667,7 @@ osc.start(now);
 osc.stop(now + 0.19);
 beatPulse = 1.0;
 }
+// Snare
 if (step === 4 || step === 12) {
 var bufferSize = audioCtx.sampleRate * 0.12;
 var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
@@ -680,9 +679,9 @@ var noise = audioCtx.createBufferSource();
 noise.buffer = buffer;
 var filter = audioCtx.createBiquadFilter();
 filter.type = "highpass";
-filter.frequency.value = 900;
+filter.frequency.value = 850;
 var sGain = audioCtx.createGain();
-sGain.gain.setValueAtTime(0.28, now);
+sGain.gain.setValueAtTime(0.32, now);
 sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 noise.connect(filter);
 filter.connect(sGain);
@@ -690,6 +689,7 @@ sGain.connect(audioCtx.destination);
 noise.start(now);
 beatPulse = Math.max(beatPulse, 0.75);
 }
+// Hi-hat
 if (step % 2 === 0 || (state.upgrades.beat >= 3 && step % 2 === 1)) {
 var hSize = audioCtx.sampleRate * 0.04;
 var hBuf = audioCtx.createBuffer(1, hSize, audioCtx.sampleRate);
@@ -703,21 +703,22 @@ var hFilter = audioCtx.createBiquadFilter();
 hFilter.type = "highpass";
 hFilter.frequency.value = 6000;
 var hGain = audioCtx.createGain();
-hGain.gain.setValueAtTime(0.11, now);
+hGain.gain.setValueAtTime(0.14, now);
 hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
 hat.connect(hFilter);
 hFilter.connect(hGain);
 hGain.connect(audioCtx.destination);
 hat.start(now);
 }
-if (state.upgrades.beat >= 2 && (step === 0 || step === 6 || step === 8 || step === 14)) {
+// 808 Bass
+if (step === 0 || step === 6 || step === 8 || step === 14) {
 var notes = new Array(55, 55, 65.41, 49);
 var freq = notes[Math.floor(step / 4) % notes.length];
 var bOsc = audioCtx.createOscillator();
 var bGain = audioCtx.createGain();
 bOsc.type = "triangle";
 bOsc.frequency.setValueAtTime(freq, now);
-bGain.gain.setValueAtTime(0.22, now);
+bGain.gain.setValueAtTime(0.24, now);
 bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
 bOsc.connect(bGain);
 bGain.connect(audioCtx.destination);
@@ -726,7 +727,7 @@ bOsc.stop(now + 0.25);
 }
 beatStep++;
 }
-// Находим существующий canvas или создаём новый на заднем плане
+// Находим или создаём canvas сцены
 var canvas = document.querySelector("canvas");
 if (!canvas) {
 canvas = document.createElement("canvas");
@@ -740,13 +741,11 @@ canvas.style.height = "100vh";
 canvas.style.zIndex = "1";
 canvas.style.pointerEvents = "auto";
 var ctx = canvas.getContext("2d");
-// Подключаемся к существующему HUD из index.html (если он есть)
 var hudRefs = {
 moneyEl: null,
 goldEl: null,
 incomeEl: null,
 fansEl: null,
-energyBarEl: null,
 chapterTitleEl: null,
 questProgressEl: null,
 questDescEl: null
@@ -773,7 +772,6 @@ hudRefs.questProgressEl = el;
 hudRefs.questDescEl = el;
 }
 }
-// Находим существующие нижние кнопки вкладок (🏠 📻 👕 👄 👩)
 var tabKeywords = new Array(
 { icon: "🏠", id: "crib" },
 { icon: "📻", id: "music" },
@@ -793,6 +791,7 @@ btnNode.dataset.rapBound = "1";
 btnNode.style.cursor = "pointer";
 btnNode.addEventListener("pointerdown", function (e) {
 e.stopPropagation();
+unlockAndStartAudio();
 state.activeTab = tabId;
 state.menuOpen = true;
 shopOverlay.style.display = "block";
@@ -803,13 +802,39 @@ renderShopItems();
 }
 }
 }
-// Компактная кнопка сброса в правом верхнем углу (под шестерёнкой)
+// Панель управления справа сверху: кнопка звука + сброс на 1-й уровень
+var topRightControls = document.createElement("div");
+topRightControls.style.position = "fixed";
+topRightControls.style.top = "68px";
+topRightControls.style.right = "10px";
+topRightControls.style.zIndex = "60";
+topRightControls.style.display = "flex";
+topRightControls.style.flexDirection = "column";
+topRightControls.style.gap = "6px";
+document.body.appendChild(topRightControls);
+var soundBtn = document.createElement("button");
+soundBtn.textContent = "🔊 Бит: ВКЛ";
+soundBtn.style.padding = "5px 9px";
+soundBtn.style.borderRadius = "10px";
+soundBtn.style.border = "1px solid rgba(255, 213, 79, 0.5)";
+soundBtn.style.background = "rgba(24, 34, 54, 0.92)";
+soundBtn.style.color = "#ffd54f";
+soundBtn.style.fontWeight = "800";
+soundBtn.style.fontSize = "11px";
+soundBtn.style.cursor = "pointer";
+soundBtn.style.boxShadow = "0 3px 8px rgba(0,0,0,0.4)";
+soundBtn.addEventListener("pointerdown", function (e) {
+e.stopPropagation();
+state.soundOn = !state.soundOn;
+soundBtn.textContent = state.soundOn ? "🔊 Бит: ВКЛ" : "🔇 Бит: ВЫКЛ";
+soundBtn.style.color = state.soundOn ? "#ffd54f" : "#aaa";
+if (state.soundOn) {
+unlockAndStartAudio();
+}
+});
+topRightControls.appendChild(soundBtn);
 var resetBtn = document.createElement("button");
 resetBtn.textContent = "🔄 Ур. 1";
-resetBtn.style.position = "fixed";
-resetBtn.style.top = "66px";
-resetBtn.style.right = "12px";
-resetBtn.style.zIndex = "50";
 resetBtn.style.padding = "5px 9px";
 resetBtn.style.borderRadius = "10px";
 resetBtn.style.border = "1px solid rgba(255, 110, 110, 0.5)";
@@ -823,14 +848,14 @@ resetBtn.addEventListener("pointerdown", function (e) {
 e.stopPropagation();
 resetProgress();
 });
-document.body.appendChild(resetBtn);
-// Всплывающее окно магазина прокачки
+topRightControls.appendChild(resetBtn);
+// Всплывающее окно магазина
 var shopOverlay = document.createElement("div");
 shopOverlay.style.position = "fixed";
 shopOverlay.style.left = "12px";
 shopOverlay.style.right = "12px";
 shopOverlay.style.bottom = "86px";
-shopOverlay.style.zIndex = "45";
+shopOverlay.style.zIndex = "55";
 shopOverlay.style.display = "none";
 shopOverlay.style.background = "linear-gradient(180deg, rgba(20, 26, 40, 0.96), rgba(12, 15, 24, 0.98))";
 shopOverlay.style.border = "1px solid rgba(255, 213, 79, 0.35)";
@@ -1026,7 +1051,6 @@ hudRefs.questProgressEl.textContent = state.upgrades.mic >= targetMic
 : state.upgrades.mic + "/" + targetMic;
 }
 }
-// Эффекты кликов и зажатия
 var floatingTexts = new Array();
 var flyingBills = new Array();
 var tapBounce = 0;
@@ -1035,7 +1059,7 @@ var holdX = window.innerWidth * 0.5;
 var holdY = window.innerHeight * 0.5;
 var holdTimer = 0;
 function triggerIncomeTap(clientX, clientY) {
-initAudio();
+unlockAndStartAudio();
 ensureVideoPlaying();
 var isCrit = Math.random() < 0.14;
 var gain = getTapIncome() * (isCrit ? 3 : 1);
@@ -1076,12 +1100,11 @@ var el = target;
 while (el && el !== document.body) {
 var tag = (el.tagName || "").toUpperCase();
 if (tag === "BUTTON" || (el.dataset && el.dataset.rapBound)) return true;
-if (el === shopOverlay || el === resetBtn) return true;
+if (el === shopOverlay || el === topRightControls) return true;
 el = el.parentElement;
 }
 return false;
 }
-// Глобальный перехват нажатий и зажатий по всему экрану (работает даже поверх прозрачных слоёв)
 document.addEventListener("pointerdown", function (e) {
 if (isInteractiveTarget(e.target)) return;
 isPointerDown = true;
@@ -1090,6 +1113,14 @@ holdY = e.clientY;
 holdTimer = 0;
 triggerIncomeTap(holdX, holdY);
 }, true);
+document.addEventListener("touchstart", function (e) {
+unlockAndStartAudio();
+ensureVideoPlaying();
+if (e.touches && e.touches.length > 0) {
+holdX = e.touches[0].clientX;
+holdY = e.touches[0].clientY;
+}
+}, { passive: true });
 document.addEventListener("pointermove", function (e) {
 if (isPointerDown) {
 holdX = e.clientX;
@@ -1164,7 +1195,6 @@ var dt = Math.min(0.05, (now - lastTime) / 1000);
 lastTime = now;
 var w = window.innerWidth;
 var h = window.innerHeight;
-// Непрерывный доход при зажатии пальца (каждые 0.14 сек)
 if (isPointerDown) {
 holdTimer += dt;
 if (holdTimer >= 0.14) {
@@ -1206,7 +1236,6 @@ rapperVideo.playbackRate = Math.min(1.75, Math.max(0.85, targetRate));
 }
 }
 ctx.clearRect(0, 0, w, h);
-// 1. Фон улицы
 if (rawImages.bgStreet) {
 var bg = rawImages.bgStreet;
 var bgRatio = bg.width / bg.height;
@@ -1232,7 +1261,6 @@ skyGrad.addColorStop(1, "#181a1f");
 ctx.fillStyle = skyGrad;
 ctx.fillRect(0, 0, w, h);
 }
-// Золотое свечение сцены при высоком хайпе
 if (state.energy > 65) {
 var hypeAlpha = ((state.energy - 65) / 35) * 0.28;
 ctx.save();
@@ -1244,7 +1272,6 @@ ctx.fillRect(0, 0, w, h);
 ctx.restore();
 }
 var groundY = h * 0.72;
-// 2. Дом (слева)
 var houseH = Math.min(h * 0.24, 185);
 var houseW = houseH * 1.25;
 var houseX = w * 0.2;
@@ -1260,7 +1287,6 @@ houseY,
 houseW,
 houseH
 );
-// 3. Машина (справа)
 var carH = Math.min(h * 0.16, 125);
 var carW = carH * 1.9;
 var carX = w * 0.77;
@@ -1276,7 +1302,6 @@ carY,
 carW,
 carH
 );
-// 4. Анимированный рэпер в центре
 var rapperH = Math.min(h * 0.36, 275);
 var rapperW = rapperH * 0.62;
 var rapperX = w * 0.44;
@@ -1309,7 +1334,6 @@ ctx.rotate(tilt);
 ctx.drawImage(sSprite, -drawStaticW * 0.5, -rapperH, drawStaticW, rapperH);
 ctx.restore();
 }
-// 5. Микрофон перед рэпером
 var micH = rapperH * 0.68;
 var micW = micH * 0.52;
 var micX = rapperX + rapperW * 0.44;
@@ -1327,7 +1351,6 @@ micY,
 micW,
 micH
 );
-// 6. Разлетающиеся купюры
 for (var bi = flyingBills.length - 1; bi >= 0; bi--) {
 var bill = flyingBills[bi];
 bill.x += bill.vx;
@@ -1348,7 +1371,6 @@ ctx.textAlign = "center";
 ctx.fillText("💵", 0, 0);
 ctx.restore();
 }
-// 7. Вылетающий текст дохода
 for (var fi = floatingTexts.length - 1; fi >= 0; fi--) {
 var ft = floatingTexts[fi];
 ft.y += ft.vy;
