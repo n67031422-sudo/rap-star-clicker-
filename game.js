@@ -4,17 +4,44 @@
   var SAVE_KEY = "rapStarDOMV7";
 
   var ASSET_CANDIDATES = {
-    bgStreet: new Array("bg-street.png", "bg-street.webp", "bg-street.jpg", "BG-STREET.png"),
-    rapperStatic: new Array("rapper-new.png", "rapper-new.webp", "rapper.png", "RAPPER-NEW.png"),
-    micOld: new Array("mic-old.png", "mic-old.webp", "MIC-OLD.png", "mic_old.png"),
-    micNew: new Array("mic-new.png", "mic-new.webp", "MIC-NEW.png", "mic_new.png"),
-    houseOld: new Array("house-old.png", "house-old.webp", "HOUSE-OLD.png", "house_old.png"),
-    houseNew: new Array("house-new.png", "house-new.webp", "HOUSE-NEW.png", "house_new.png"),
-    carOld: new Array("car-old.png", "car-old.webp", "CAR-OLD.png", "car_old.png"),
-    carNew: new Array("car-new.png", "car-new.webp", "CAR-NEW.png", "car_new.png")
+    bgStreet: new Array(
+      "bg-street.png", "bg-street.webp", "bg-street.jpg",
+      "assets/bg-street.png", "images/bg-street.png", "BG-STREET.png"
+    ),
+    rapperStatic: new Array(
+      "rapper-new.png", "rapper-new.webp", "rapper.png",
+      "assets/rapper-new.png", "images/rapper-new.png", "RAPPER-NEW.png"
+    ),
+    micOld: new Array(
+      "mic-old.png", "mic-old.webp", "mic-old.jpg", "mic_old.png",
+      "assets/mic-old.png", "images/mic-old.png", "MIC-OLD.png"
+    ),
+    micNew: new Array(
+      "mic-new.png", "mic-new.webp", "mic-new.jpg", "mic_new.png",
+      "assets/mic-new.png", "images/mic-new.png", "MIC-NEW.png"
+    ),
+    houseOld: new Array(
+      "house-old.png", "house-old.webp", "house-old.jpg", "house_old.png",
+      "assets/house-old.png", "images/house-old.png", "HOUSE-OLD.png"
+    ),
+    houseNew: new Array(
+      "house-new.png", "house-new.webp", "house-new.jpg", "house_new.png",
+      "assets/house-new.png", "images/house-new.png", "HOUSE-NEW.png"
+    ),
+    carOld: new Array(
+      "car-old.png", "car-old.webp", "car-old.jpg", "car_old.png",
+      "assets/car-old.png", "images/car-old.png", "CAR-OLD.png"
+    ),
+    carNew: new Array(
+      "car-new.png", "car-new.webp", "car-new.jpg", "car_new.png",
+      "assets/car-new.png", "images/car-new.png", "CAR-NEW.png"
+    )
   };
 
-  var VIDEO_CANDIDATES = new Array("rapper-anim.mp4", "rapper-anim.webm", "RAPPER-ANIM.mp4");
+  var VIDEO_CANDIDATES = new Array(
+    "rapper-anim.mp4", "rapper-anim.webm",
+    "assets/rapper-anim.mp4", "images/rapper-anim.mp4", "RAPPER-ANIM.mp4"
+  );
 
   var rawImages = {};
   var processedSprites = {};
@@ -33,7 +60,7 @@
     chapter: 1,
     stage: 1,
     activeTab: "music",
-    menuOpen: true,
+    menuOpen: false,
     soundOn: false,
     upgrades: {
       mic: 1,
@@ -190,7 +217,7 @@
       var r = data[i];
       var g = data[i + 1];
       var b = data[i + 2];
-      return r > 228 && g > 228 && b > 228 && Math.abs(r - g) < 18 && Math.abs(g - b) < 18;
+      return r > 226 && g > 226 && b > 226 && Math.abs(r - g) < 20 && Math.abs(g - b) < 20;
     }
 
     for (var bx = 0; bx < w; bx++) {
@@ -282,7 +309,6 @@
     return c;
   }
 
-  // Обработка текущего кадра видео рэпера на лету
   function getProcessedVideoFrame() {
     if (!rapperVideo || !rapperVideoReady || rapperVideo.readyState < 2) return null;
 
@@ -304,32 +330,28 @@
 
     try {
       var imgData = videoWorkCtx.getImageData(0, 0, w, h);
-      var data = imgData.data;
-
-      // Убираем водяной знак Qwen в правом нижнем углу
-      var wmX = Math.floor(w * 0.72);
-      var wmY = Math.floor(h * 0.88);
-      for (var y = wmY; y < h; y++) {
-        for (var x = wmX; x < w; x++) {
-          var idx = (y * w + x) * 4;
-          data[idx] = 255;
-          data[idx + 1] = 255;
-          data[idx + 2] = 255;
-          data[idx + 3] = 0;
-        }
-      }
-
-      // Быстрый flood-fill по белому студийному фону видео
-      var visited = new Uint8Array(w * h);
-      var stack = new Int32Array(w * h);
-      var top = 0;
+var data = imgData.data;
+var wmX = Math.floor(w * 0.72);
+var wmY = Math.floor(h * 0.88);
+for (var y = wmY; y < h; y++) {
+for (var x = wmX; x < w; x++) {
+var idx = (y * w + x) * 4;
+data[idx] = 255;
+data[idx + 1] = 255;
+data[idx + 2] = 255;
+data[idx + 3] = 0;
+}
+}
+var visited = new Uint8Array(w * h);
+var stack = new Int32Array(w * h);
+var top = 0;
 function isBg(pos) {
 var i = pos * 4;
 if (data[i + 3] < 20) return true;
 var r = data[i];
 var g = data[i + 1];
 var b = data[i + 2];
-return r > 224 && g > 224 && b > 224 && Math.abs(r - g) < 20 && Math.abs(g - b) < 20;
+return r > 222 && g > 222 && b > 222 && Math.abs(r - g) < 22 && Math.abs(g - b) < 22;
 }
 for (var bx = 0; bx < w; bx++) {
 var pTop = bx;
@@ -475,67 +497,138 @@ loadAssetWithFallback("carNew", ASSET_CANDIDATES.carNew, function (img) {
 processedSprites.carNew = removeWhiteBackground(img, false, true);
 });
 }
-// Запасная отрисовка старого микрофона (1-й уровень)
+// Детализированный старый микрофон на стойке (1-й уровень)
 function drawFallbackMicOld(ctx, x, y, h) {
 ctx.save();
 ctx.translate(x, y);
-var scale = h / 180;
+var scale = h / 190;
 ctx.scale(scale, scale);
-ctx.fillStyle = "#1f242d";
+// Тень под стойкой
+ctx.fillStyle = "rgba(0,0,0,0.4)";
+ctx.beginPath();
+ctx.ellipse(0, 2, 32, 8, 0, 0, Math.PI * 2);
+ctx.fill();
+// Тяжёлая чугунная база
+var baseGrad = ctx.createLinearGradient(-28, -8, 28, 4);
+baseGrad.addColorStop(0, "#191d24");
+baseGrad.addColorStop(0.5, "#3d4452");
+baseGrad.addColorStop(1, "#14171d");
+ctx.fillStyle = baseGrad;
 ctx.beginPath();
 ctx.ellipse(0, 0, 28, 7, 0, 0, Math.PI * 2);
 ctx.fill();
-ctx.fillStyle = "#3a414e";
-ctx.fillRect(-3, -135, 6, 135);
+// Металлическая стойка с бликом
+var poleGrad = ctx.createLinearGradient(-3, 0, 3, 0);
+poleGrad.addColorStop(0, "#2b303a");
+poleGrad.addColorStop(0.5, "#8b95a6");
+poleGrad.addColorStop(1, "#22262e");
+ctx.fillStyle = poleGrad;
+ctx.fillRect(-3, -142, 6, 142);
+// Муфта регулировки высоты
+ctx.fillStyle = "#14171c";
+ctx.fillRect(-6, -85, 12, 10);
+// Держатель микрофона
 ctx.fillStyle = "#181c22";
-ctx.fillRect(-7, -145, 14, 16);
+ctx.fillRect(-7, -150, 14, 15);
+// Сам динамический микрофон
 ctx.save();
-ctx.translate(0, -148);
-ctx.rotate(-0.35);
-ctx.fillStyle = "#2b303a";
-ctx.fillRect(-5, -18, 10, 24);
-ctx.fillStyle = "#7a8291";
+ctx.translate(0, -152);
+ctx.rotate(-0.38);
+var bodyGrad = ctx.createLinearGradient(-6, 0, 6, 0);
+bodyGrad.addColorStop(0, "#1c2026");
+bodyGrad.addColorStop(0.5, "#4c5463");
+bodyGrad.addColorStop(1, "#15181d");
+ctx.fillStyle = bodyGrad;
 ctx.beginPath();
-ctx.arc(0, -24, 11, 0, Math.PI * 2);
+ctx.roundRect(-6, -20, 12, 26, 4);
 ctx.fill();
-ctx.strokeStyle = "#111";
-ctx.lineWidth = 2;
+// Металлическая сетка-голова
+var headGrad = ctx.createRadialGradient(-3, -27, 2, 0, -25, 13);
+headGrad.addColorStop(0, "#d0d7e3");
+headGrad.addColorStop(0.6, "#7b8494");
+headGrad.addColorStop(1, "#3b414d");
+ctx.fillStyle = headGrad;
 ctx.beginPath();
-ctx.moveTo(-11, -24);
-ctx.lineTo(11, -24);
+ctx.arc(0, -25, 12, 0, Math.PI * 2);
+ctx.fill();
+// Ободок сетки
+ctx.strokeStyle = "#1c2026";
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+ctx.moveTo(-12, -25);
+ctx.lineTo(12, -25);
 ctx.stroke();
 ctx.restore();
 ctx.restore();
 }
-// Запасная отрисовка старой машины (1-й уровень)
+// Детализированная старая ржавая машина (1-й уровень)
 function drawFallbackCarOld(ctx, x, y, w, h) {
 ctx.save();
 ctx.translate(x, y);
-ctx.fillStyle = "rgba(0,0,0,0.35)";
+// Тень под машиной
+ctx.fillStyle = "rgba(0,0,0,0.45)";
 ctx.beginPath();
-ctx.ellipse(0, 0, w * 0.46, h * 0.12, 0, 0, Math.PI * 2);
+ctx.ellipse(0, 2, w * 0.46, h * 0.13, 0, 0, Math.PI * 2);
 ctx.fill();
-ctx.fillStyle = "#6d5848";
+// Нижний кузов (выцветший коричнево-бежевый с градиентом)
+var bodyGrad = ctx.createLinearGradient(0, -h * 0.52, 0, -h * 0.12);
+bodyGrad.addColorStop(0, "#8c735b");
+bodyGrad.addColorStop(0.55, "#6e5844");
+bodyGrad.addColorStop(1, "#4a3b2d");
+ctx.fillStyle = bodyGrad;
 ctx.beginPath();
-ctx.roundRect(-w * 0.44, -h * 0.48, w * 0.88, h * 0.34, 10);
+ctx.roundRect(-w * 0.45, -h * 0.5, w * 0.9, h * 0.36, 12);
 ctx.fill();
-ctx.fillStyle = "#594638";
+// Пятна ржавчины на кузове
+ctx.fillStyle = "rgba(110, 48, 22, 0.55)";
 ctx.beginPath();
-ctx.roundRect(-w * 0.26, -h * 0.78, w * 0.52, h * 0.34, 12);
+ctx.ellipse(-w * 0.15, -h * 0.25, w * 0.08, h * 0.05, 0.2, 0, Math.PI * 2);
+ctx.ellipse(w * 0.22, -h * 0.22, w * 0.07, h * 0.04, -0.3, 0, Math.PI * 2);
 ctx.fill();
-ctx.fillStyle = "#8aa2b5";
-ctx.fillRect(-w * 0.21, -h * 0.72, w * 0.18, h * 0.22);
-ctx.fillRect(w * 0.03, -h * 0.72, w * 0.18, h * 0.22);
-ctx.fillStyle = "#1c1e22";
+// Крыша салона
+var roofGrad = ctx.createLinearGradient(0, -h * 0.82, 0, -h * 0.48);
+roofGrad.addColorStop(0, "#7d6650");
+roofGrad.addColorStop(1, "#5c4938");
+ctx.fillStyle = roofGrad;
 ctx.beginPath();
-ctx.arc(-w * 0.27, -h * 0.14, h * 0.16, 0, Math.PI * 2);
-ctx.arc(w * 0.27, -h * 0.14, h * 0.16, 0, Math.PI * 2);
+ctx.roundRect(-w * 0.28, -h * 0.8, w * 0.54, h * 0.34, 14);
 ctx.fill();
-ctx.fillStyle = "#8a8f98";
+// Стёкла с отражением
+var glassGrad = ctx.createLinearGradient(0, -h * 0.76, 0, -h * 0.52);
+glassGrad.addColorStop(0, "#9ab6cc");
+glassGrad.addColorStop(1, "#52697a");
+ctx.fillStyle = glassGrad;
 ctx.beginPath();
-ctx.arc(-w * 0.27, -h * 0.14, h * 0.08, 0, Math.PI * 2);
-ctx.arc(w * 0.27, -h * 0.14, h * 0.08, 0, Math.PI * 2);
+ctx.roundRect(-w * 0.23, -h * 0.74, w * 0.2, h * 0.22, 5);
+ctx.roundRect(w * 0.01, -h * 0.74, w * 0.2, h * 0.22, 5);
 ctx.fill();
+// Бамперы и фара
+ctx.fillStyle = "#9da3ad";
+ctx.fillRect(-w * 0.47, -h * 0.24, w * 0.06, h * 0.09);
+ctx.fillRect(w * 0.41, -h * 0.24, w * 0.06, h * 0.09);
+ctx.fillStyle = "#ffe082";
+ctx.beginPath();
+ctx.arc(-w * 0.44, -h * 0.36, h * 0.05, 0, Math.PI * 2);
+ctx.fill();
+// Колёсные арки и колёса
+var wheelPositions = new Array(-w * 0.28, w * 0.28);
+for (var wi = 0; wi < wheelPositions.length; wi++) {
+var wx = wheelPositions[wi];
+var wy = -h * 0.14;
+var wr = h * 0.17;
+ctx.fillStyle = "#181a1f";
+ctx.beginPath();
+ctx.arc(wx, wy, wr, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#7a808a";
+ctx.beginPath();
+ctx.arc(wx, wy, wr * 0.52, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#2b2f38";
+ctx.beginPath();
+ctx.arc(wx, wy, wr * 0.2, 0, Math.PI * 2);
+ctx.fill();
+}
 ctx.restore();
 }
 // Встроенный хип-хоп бит на Web Audio API
@@ -562,7 +655,6 @@ function playBeatStep() {
 if (!audioCtx || !state.soundOn) return;
 var now = audioCtx.currentTime;
 var step = beatStep % 16;
-// Kick
 if (step === 0 || step === 3 || step === 7 || step === 10) {
 var osc = audioCtx.createOscillator();
 var gain = audioCtx.createGain();
@@ -577,7 +669,6 @@ osc.start(now);
 osc.stop(now + 0.19);
 beatPulse = 1.0;
 }
-// Snare / Clap
 if (step === 4 || step === 12) {
 var bufferSize = audioCtx.sampleRate * 0.12;
 var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
@@ -599,7 +690,6 @@ sGain.connect(audioCtx.destination);
 noise.start(now);
 beatPulse = Math.max(beatPulse, 0.75);
 }
-// Hi-hat
 if (step % 2 === 0 || (state.upgrades.beat >= 3 && step % 2 === 1)) {
 var hSize = audioCtx.sampleRate * 0.04;
 var hBuf = audioCtx.createBuffer(1, hSize, audioCtx.sampleRate);
@@ -620,7 +710,6 @@ hFilter.connect(hGain);
 hGain.connect(audioCtx.destination);
 hat.start(now);
 }
-// Bassline после прокачки бита
 if (state.upgrades.beat >= 2 && (step === 0 || step === 6 || step === 8 || step === 14)) {
 var notes = new Array(55, 55, 65.41, 49);
 var freq = notes[Math.floor(step / 4) % notes.length];
@@ -637,288 +726,151 @@ bOsc.stop(now + 0.25);
 }
 beatStep++;
 }
-// Построение DOM-интерфейса строго через document.createElement
-document.body.style.margin = "0";
-document.body.style.padding = "0";
-document.body.style.overflow = "hidden";
-document.body.style.backgroundColor = "#111";
-document.body.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-document.body.style.userSelect = "none";
-document.body.style.webkitUserSelect = "none";
-var app = document.createElement("div");
-app.style.position = "relative";
-app.style.width = "100vw";
-app.style.height = "100vh";
-app.style.overflow = "hidden";
-document.body.appendChild(app);
-var canvas = document.createElement("canvas");
-canvas.style.display = "block";
-canvas.style.width = "100%";
-canvas.style.height = "100%";
-app.appendChild(canvas);
-var ctx = canvas.getContext("2d");
-// Верхний HUD
-var topHud = document.createElement("div");
-topHud.style.position = "absolute";
-topHud.style.top = "10px";
-topHud.style.left = "10px";
-topHud.style.right = "10px";
-topHud.style.display = "flex";
-topHud.style.flexWrap = "wrap";
-topHud.style.alignItems = "center";
-topHud.style.justifyContent = "space-between";
-topHud.style.gap = "6px";
-topHud.style.pointerEvents = "none";
-topHud.style.zIndex = "10";
-app.appendChild(topHud);
-function createStatPill(iconText, initialText, bgGradient) {
-var pill = document.createElement("div");
-pill.style.display = "flex";
-pill.style.alignItems = "center";
-pill.style.gap = "5px";
-pill.style.padding = "5px 10px";
-pill.style.borderRadius = "14px";
-pill.style.background = bgGradient || "rgba(18, 22, 32, 0.85)";
-pill.style.border = "1px solid rgba(255,255,255,0.18)";
-pill.style.color = "#fff";
-pill.style.fontWeight = "700";
-pill.style.fontSize = "13px";
-pill.style.boxShadow = "0 3px 8px rgba(0,0,0,0.35)";
-var ic = document.createElement("span");
-ic.textContent = iconText;
-var val = document.createElement("span");
-val.textContent = initialText;
-pill.appendChild(ic);
-pill.appendChild(val);
-return { el: pill, valEl: val };
+// Находим существующий canvas или создаём новый на заднем плане
+var canvas = document.querySelector("canvas");
+if (!canvas) {
+canvas = document.createElement("canvas");
+document.body.insertBefore(canvas, document.body.firstChild);
 }
-var statsGroup = document.createElement("div");
-statsGroup.style.display = "flex";
-statsGroup.style.flexWrap = "wrap";
-statsGroup.style.gap = "6px";
-statsGroup.style.pointerEvents = "auto";
-topHud.appendChild(statsGroup);
-var moneyPill = createStatPill("💵", "$0");
-var goldPill = createStatPill("🟨", "10");
-var incomePill = createStatPill("📈", "$0/сек");
-var fansPill = createStatPill("👥", "0");
-statsGroup.appendChild(moneyPill.el);
-statsGroup.appendChild(goldPill.el);
-statsGroup.appendChild(incomePill.el);
-statsGroup.appendChild(fansPill.el);
-// Правая верхняя кнопка сброса на 1-й уровень
+canvas.style.position = "fixed";
+canvas.style.top = "0";
+canvas.style.left = "0";
+canvas.style.width = "100vw";
+canvas.style.height = "100vh";
+canvas.style.zIndex = "1";
+canvas.style.pointerEvents = "auto";
+var ctx = canvas.getContext("2d");
+// Подключаемся к существующему HUD из index.html (если он есть)
+var hudRefs = {
+moneyEl: null,
+goldEl: null,
+incomeEl: null,
+fansEl: null,
+energyBarEl: null,
+chapterTitleEl: null,
+questProgressEl: null,
+questDescEl: null
+};
+function bindExistingDOM() {
+var allNodes = document.querySelectorAll("div, span, p, b, strong, button");
+for (var i = 0; i < allNodes.length; i++) {
+var el = allNodes[i];
+if (el.children.length > 0) continue;
+var txt = (el.textContent || "").trim();
+if (txt === "$0" && !hudRefs.moneyEl) {
+hudRefs.moneyEl = el;
+} else if (txt === "10" && !hudRefs.goldEl) {
+hudRefs.goldEl = el;
+} else if (txt === "$0/сек" && !hudRefs.incomeEl) {
+hudRefs.incomeEl = el;
+} else if (txt === "0" && !hudRefs.fansEl) {
+hudRefs.fansEl = el;
+} else if (txt.indexOf("Глава") === 0 && !hudRefs.chapterTitleEl) {
+hudRefs.chapterTitleEl = el;
+} else if (txt === "1/10" && !hudRefs.questProgressEl) {
+hudRefs.questProgressEl = el;
+} else if (txt.indexOf("Улучшите МИКРОФОН") !== -1 && !hudRefs.questDescEl) {
+hudRefs.questDescEl = el;
+}
+}
+// Находим существующие нижние кнопки вкладок (🏠 📻 👕 👄 👩)
+var tabKeywords = new Array(
+{ icon: "🏠", id: "crib" },
+{ icon: "📻", id: "music" },
+{ icon: "👕", id: "style" },
+{ icon: "👄", id: "battle" },
+{ icon: "👩", id: "girl" }
+);
+var clickables = document.querySelectorAll("button, div");
+for (var c = 0; c < clickables.length; c++) {
+var node = clickables[c];
+if (node.dataset && node.dataset.rapBound) continue;
+var t = (node.textContent || "").trim();
+for (var k = 0; k < tabKeywords.length; k++) {
+if (t.indexOf(tabKeywords[k].icon) !== -1 && t.length <= 6) {
+(function (btnNode, tabId) {
+btnNode.dataset.rapBound = "1";
+btnNode.style.cursor = "pointer";
+btnNode.addEventListener("pointerdown", function (e) {
+e.stopPropagation();
+state.activeTab = tabId;
+state.menuOpen = true;
+shopOverlay.style.display = "block";
+renderShopItems();
+});
+})(node, tabKeywords[k].id);
+}
+}
+}
+}
+// Компактная кнопка сброса в правом верхнем углу (под шестерёнкой)
 var resetBtn = document.createElement("button");
-resetBtn.textContent = "🔄 Сброс (Ур. 1)";
-resetBtn.style.pointerEvents = "auto";
-resetBtn.style.padding = "6px 10px";
-resetBtn.style.borderRadius = "12px";
-resetBtn.style.border = "1px solid rgba(255,100,100,0.45)";
-resetBtn.style.background = "rgba(140, 28, 28, 0.88)";
+resetBtn.textContent = "🔄 Ур. 1";
+resetBtn.style.position = "fixed";
+resetBtn.style.top = "66px";
+resetBtn.style.right = "12px";
+resetBtn.style.zIndex = "50";
+resetBtn.style.padding = "5px 9px";
+resetBtn.style.borderRadius = "10px";
+resetBtn.style.border = "1px solid rgba(255, 110, 110, 0.5)";
+resetBtn.style.background = "rgba(130, 24, 24, 0.9)";
 resetBtn.style.color = "#fff";
-resetBtn.style.fontWeight = "700";
-resetBtn.style.fontSize = "12px";
+resetBtn.style.fontWeight = "800";
+resetBtn.style.fontSize = "11px";
 resetBtn.style.cursor = "pointer";
 resetBtn.style.boxShadow = "0 3px 8px rgba(0,0,0,0.4)";
-resetBtn.addEventListener("click", function (e) {
+resetBtn.addEventListener("pointerdown", function (e) {
 e.stopPropagation();
 resetProgress();
 });
-topHud.appendChild(resetBtn);
-// Плашка главы и энергии
-var subHud = document.createElement("div");
-subHud.style.position = "absolute";
-subHud.style.top = "54px";
-subHud.style.left = "10px";
-subHud.style.right = "10px";
-subHud.style.display = "flex";
-subHud.style.flexDirection = "column";
-subHud.style.gap = "6px";
-subHud.style.pointerEvents = "none";
-subHud.style.zIndex = "10";
-app.appendChild(subHud);
-// Шкала хайпа / энергии
-var energyRow = document.createElement("div");
-energyRow.style.display = "flex";
-energyRow.style.alignItems = "center";
-energyRow.style.gap = "8px";
-energyRow.style.background = "rgba(18, 22, 32, 0.8)";
-energyRow.style.padding = "4px 10px";
-energyRow.style.borderRadius = "12px";
-energyRow.style.border = "1px solid rgba(255,255,255,0.15)";
-energyRow.style.maxWidth = "260px";
-var boltIcon = document.createElement("span");
-boltIcon.textContent = "⚡";
-boltIcon.style.fontSize = "14px";
-energyRow.appendChild(boltIcon);
-var energyBarBg = document.createElement("div");
-energyBarBg.style.flex = "1";
-energyBarBg.style.height = "10px";
-energyBarBg.style.borderRadius = "6px";
-energyBarBg.style.background = "rgba(255,255,255,0.15)";
-energyBarBg.style.overflow = "hidden";
-energyRow.appendChild(energyBarBg);
-var energyBarFill = document.createElement("div");
-energyBarFill.style.width = "0%";
-energyBarFill.style.height = "100%";
-energyBarFill.style.background = "linear-gradient(90deg, #ff9800, #ffeb3b)";
-energyBarFill.style.transition = "width 0.1s linear";
-energyBarBg.appendChild(energyBarFill);
-subHud.appendChild(energyRow);
-// Плашка квеста главы
-var questCard = document.createElement("div");
-questCard.style.display = "flex";
-questCard.style.alignItems = "center";
-questCard.style.justifyContent = "space-between";
-questCard.style.background = "rgba(24, 30, 44, 0.88)";
-questCard.style.border = "1px solid rgba(255, 200, 60, 0.35)";
-questCard.style.borderRadius = "12px";
-questCard.style.padding = "6px 10px";
-questCard.style.maxWidth = "290px";
-questCard.style.color = "#fff";
-questCard.style.fontSize = "12px";
-questCard.style.pointerEvents = "auto";
-questCard.style.cursor = "pointer";
-var questLeft = document.createElement("div");
-var questChapterTitle = document.createElement("div");
-questChapterTitle.style.fontWeight = "800";
-questChapterTitle.style.color = "#ffd54f";
-questChapterTitle.textContent = "Глава 1-1";
-var questDesc = document.createElement("div");
-questDesc.style.opacity = "0.92";
-questDesc.textContent = "Улучшите МИКРОФОН до ур. 10";
-questLeft.appendChild(questChapterTitle);
-questLeft.appendChild(questDesc);
-var questProgress = document.createElement("div");
-questProgress.style.fontWeight = "800";
-questProgress.style.background = "rgba(255,255,255,0.12)";
-questProgress.style.padding = "4px 8px";
-questProgress.style.borderRadius = "8px";
-questProgress.textContent = "1/10";
-questCard.appendChild(questLeft);
-questCard.appendChild(questProgress);
-subHud.appendChild(questCard);
-questCard.addEventListener("click", function (e) {
+document.body.appendChild(resetBtn);
+// Всплывающее окно магазина прокачки
+var shopOverlay = document.createElement("div");
+shopOverlay.style.position = "fixed";
+shopOverlay.style.left = "12px";
+shopOverlay.style.right = "12px";
+shopOverlay.style.bottom = "86px";
+shopOverlay.style.zIndex = "45";
+shopOverlay.style.display = "none";
+shopOverlay.style.background = "linear-gradient(180deg, rgba(20, 26, 40, 0.96), rgba(12, 15, 24, 0.98))";
+shopOverlay.style.border = "1px solid rgba(255, 213, 79, 0.35)";
+shopOverlay.style.borderRadius = "16px";
+shopOverlay.style.padding = "10px 12px";
+shopOverlay.style.boxShadow = "0 8px 24px rgba(0,0,0,0.6)";
+document.body.appendChild(shopOverlay);
+var shopHeader = document.createElement("div");
+shopHeader.style.display = "flex";
+shopHeader.style.alignItems = "center";
+shopHeader.style.justifyContent = "space-between";
+shopHeader.style.marginBottom = "8px";
+shopOverlay.appendChild(shopHeader);
+var shopTitle = document.createElement("div");
+shopTitle.textContent = "Прокачка";
+shopTitle.style.color = "#ffd54f";
+shopTitle.style.fontWeight = "800";
+shopTitle.style.fontSize = "14px";
+shopHeader.appendChild(shopTitle);
+var closeShopBtn = document.createElement("button");
+closeShopBtn.textContent = "✖";
+closeShopBtn.style.background = "rgba(255,255,255,0.14)";
+closeShopBtn.style.border = "none";
+closeShopBtn.style.color = "#fff";
+closeShopBtn.style.borderRadius = "8px";
+closeShopBtn.style.width = "26px";
+closeShopBtn.style.height = "26px";
+closeShopBtn.style.fontWeight = "700";
+closeShopBtn.style.cursor = "pointer";
+closeShopBtn.addEventListener("pointerdown", function (e) {
 e.stopPropagation();
-if (state.upgrades.mic >= 10) {
-state.gold += 15;
-state.stage += 1;
-saveState();
-updateHUD();
-}
+state.menuOpen = false;
+shopOverlay.style.display = "none";
 });
-// Нижнее меню магазина
-var bottomPanel = document.createElement("div");
-bottomPanel.style.position = "absolute";
-bottomPanel.style.left = "0";
-bottomPanel.style.right = "0";
-bottomPanel.style.bottom = "0";
-bottomPanel.style.background = "linear-gradient(180deg, rgba(18,22,33,0.94), rgba(10,12,18,0.98))";
-bottomPanel.style.borderTop = "1px solid rgba(255,255,255,0.15)";
-bottomPanel.style.borderTopLeftRadius = "18px";
-bottomPanel.style.borderTopRightRadius = "18px";
-bottomPanel.style.padding = "10px 12px 14px 12px";
-bottomPanel.style.zIndex = "20";
-bottomPanel.style.boxShadow = "0 -6px 20px rgba(0,0,0,0.5)";
-app.appendChild(bottomPanel);
-var menuHeader = document.createElement("div");
-menuHeader.style.display = "flex";
-menuHeader.style.alignItems = "center";
-menuHeader.style.justifyContent = "space-between";
-menuHeader.style.marginBottom = "8px";
-bottomPanel.appendChild(menuHeader);
-var menuTitle = document.createElement("div");
-menuTitle.textContent = "Меню прокачки";
-menuTitle.style.color = "#fff";
-menuTitle.style.fontWeight = "800";
-menuTitle.style.fontSize = "15px";
-menuHeader.appendChild(menuTitle);
-var toggleMenuBtn = document.createElement("button");
-toggleMenuBtn.textContent = "✖";
-toggleMenuBtn.style.background = "rgba(255,255,255,0.12)";
-toggleMenuBtn.style.border = "none";
-toggleMenuBtn.style.color = "#fff";
-toggleMenuBtn.style.borderRadius = "8px";
-toggleMenuBtn.style.width = "28px";
-toggleMenuBtn.style.height = "28px";
-toggleMenuBtn.style.fontWeight = "700";
-toggleMenuBtn.style.cursor = "pointer";
-menuHeader.appendChild(toggleMenuBtn);
+shopHeader.appendChild(closeShopBtn);
 var shopList = document.createElement("div");
 shopList.style.display = "flex";
 shopList.style.flexDirection = "column";
 shopList.style.gap = "7px";
-shopList.style.maxHeight = "185px";
-shopList.style.overflowY = "auto";
-shopList.style.marginBottom = "10px";
-bottomPanel.appendChild(shopList);
-toggleMenuBtn.addEventListener("click", function (e) {
-e.stopPropagation();
-state.menuOpen = !state.menuOpen;
-shopList.style.display = state.menuOpen ? "flex" : "none";
-toggleMenuBtn.textContent = state.menuOpen ? "✖" : "▲";
-});
-// Нижние вкладки
-var tabsBar = document.createElement("div");
-tabsBar.style.display = "grid";
-tabsBar.style.gridTemplateColumns = "repeat(5, 1fr)";
-tabsBar.style.gap = "6px";
-bottomPanel.appendChild(tabsBar);
-var TABS = new Array(
-{ id: "crib", icon: "🏠", label: "Хата" },
-{ id: "music", icon: "📻", label: "Студия" },
-{ id: "style", icon: "👕", label: "Стиль" },
-{ id: "battle", icon: "👄", label: "Баттл" },
-{ id: "girl", icon: "👩", label: "Муза" }
-);
-var tabButtons = {};
-function updateTabStyles() {
-for (var i = 0; i < TABS.length; i++) {
-var t = TABS[i];
-var btn = tabButtons[t.id];
-if (!btn) continue;
-var active = state.activeTab === t.id;
-btn.style.background = active ? "linear-gradient(135deg, #ff8f00, #ff5722)" : "rgba(255,255,255,0.08)";
-btn.style.border = active ? "1px solid #ffd54f" : "1px solid rgba(255,255,255,0.1)";
-btn.style.transform = active ? "translateY(-2px)" : "none";
-}
-}
-for (var ti = 0; ti < TABS.length; ti++) {
-(function (tabObj) {
-var btn = document.createElement("button");
-btn.style.display = "flex";
-btn.style.flexDirection = "column";
-btn.style.alignItems = "center";
-btn.style.justifyContent = "center";
-btn.style.padding = "6px 2px";
-btn.style.borderRadius = "12px";
-btn.style.color = "#fff";
-btn.style.cursor = "pointer";
-btn.style.transition = "all 0.15s ease";
-var ic = document.createElement("span");
-ic.textContent = tabObj.icon;
-ic.style.fontSize = "18px";
-var lb = document.createElement("span");
-lb.textContent = tabObj.label;
-lb.style.fontSize = "10px";
-lb.style.fontWeight = "700";
-lb.style.marginTop = "2px";
-btn.appendChild(ic);
-btn.appendChild(lb);
-btn.addEventListener("click", function (e) {
-e.stopPropagation();
-state.activeTab = tabObj.id;
-if (!state.menuOpen) {
-state.menuOpen = true;
-shopList.style.display = "flex";
-toggleMenuBtn.textContent = "✖";
-}
-updateTabStyles();
-renderShopItems();
-});
-tabButtons[tabObj.id] = btn;
-tabsBar.appendChild(btn);
-})(TABS[ti]);
-}
+shopOverlay.appendChild(shopList);
 function triggerMorph(key) {
 if (state.morphs[key]) {
 state.morphs[key].active = true;
@@ -932,7 +884,6 @@ state.money -= cost;
 var prevLvl = state.upgrades[key];
 state.upgrades[key] = prevLvl + 1;
 state.fans += Math.floor(5 + cost * 0.12);
-// Плавный переход со старой модели на новую при достижении 2-го уровня
 if (prevLvl === 1 && (key === "mic" || key === "house" || key === "car")) {
 triggerMorph(key);
 }
@@ -944,6 +895,14 @@ function renderShopItems() {
 while (shopList.firstChild) {
 shopList.removeChild(shopList.firstChild);
 }
+var tabTitles = {
+crib: "🏠 Недвижимость и тачки",
+music: "📻 Студия и звук",
+style: "👕 Стиль и имидж",
+battle: "👄 Уличные баттлы",
+girl: "👩 Муза и поддержка"
+};
+shopTitle.textContent = tabTitles[state.activeTab] || "Прокачка";
 var items = new Array();
 if (state.activeTab === "music") {
 items.push({
@@ -962,13 +921,13 @@ desc: "+$4/сек пассивного дохода"
 items.push({
 key: "house",
 icon: "🏡",
-name: "Недвижимость",
+name: "Дом",
 desc: "+$8/сек (Ур. 2: Кирпичный коттедж)"
 });
 items.push({
 key: "car",
 icon: "🚘",
-name: "Тачка",
+name: "Машина",
 desc: "+$12/сек (Ур. 2: Чёрный Maybach)"
 });
 } else if (state.activeTab === "style") {
@@ -982,8 +941,8 @@ desc: "+25% к доходу за каждый тап"
 items.push({
 key: "mic",
 icon: "🔥",
-name: "Фристайл-скилл",
-desc: "Усиливает подачу и криты на улице"
+name: "Фристайл-подача",
+desc: "Увеличивает доход и криты за клик"
 });
 } else if (state.activeTab === "girl") {
 items.push({
@@ -1002,8 +961,8 @@ var row = document.createElement("div");
 row.style.display = "flex";
 row.style.alignItems = "center";
 row.style.justifyContent = "space-between";
-row.style.background = "rgba(255,255,255,0.06)";
-row.style.border = "1px solid rgba(255,255,255,0.1)";
+row.style.background = "rgba(255,255,255,0.07)";
+row.style.border = "1px solid rgba(255,255,255,0.12)";
 row.style.borderRadius = "12px";
 row.style.padding = "8px 10px";
 var info = document.createElement("div");
@@ -1021,7 +980,7 @@ title.style.fontWeight = "700";
 title.style.fontSize = "13px";
 var sub = document.createElement("div");
 sub.textContent = item.desc;
-sub.style.color = "rgba(255,255,255,0.68)";
+sub.style.color = "rgba(255,255,255,0.7)";
 sub.style.fontSize = "11px";
 textBox.appendChild(title);
 textBox.appendChild(sub);
@@ -1037,9 +996,9 @@ buyBtn.style.fontSize = "13px";
 buyBtn.style.cursor = canAfford ? "pointer" : "default";
 buyBtn.style.background = canAfford
 ? "linear-gradient(135deg, #43a047, #66bb6a)"
-: "rgba(255,255,255,0.12)";
+: "rgba(255,255,255,0.14)";
 buyBtn.style.color = canAfford ? "#fff" : "rgba(255,255,255,0.45)";
-buyBtn.addEventListener("click", function (e) {
+buyBtn.addEventListener("pointerdown", function (e) {
 e.stopPropagation();
 buyUpgrade(item.key);
 });
@@ -1050,28 +1009,32 @@ shopList.appendChild(row);
 }
 }
 function updateHUD() {
-moneyPill.valEl.textContent = "$" + formatNumber(state.money);
-goldPill.valEl.textContent = formatNumber(state.gold);
-incomePill.valEl.textContent = "$" + formatNumber(getPassiveIncome()) + "/сек";
-fansPill.valEl.textContent = formatNumber(state.fans);
-var pct = Math.min(100, Math.max(0, (state.energy / state.maxEnergy) * 100));
-energyBarFill.style.width = pct + "%";
-questChapterTitle.textContent = "Глава " + state.chapter + "-" + state.stage;
+if (hudRefs.moneyEl) hudRefs.moneyEl.textContent = "$" + formatNumber(state.money);
+if (hudRefs.goldEl) hudRefs.goldEl.textContent = formatNumber(state.gold);
+if (hudRefs.incomeEl) hudRefs.incomeEl.textContent = "$" + formatNumber(getPassiveIncome()) + "/сек";
+if (hudRefs.fansEl) hudRefs.fansEl.textContent = formatNumber(state.fans);
 var targetMic = state.stage * 10;
-questDesc.textContent = "Улучшите МИКРОФОН до ур. " + targetMic;
-if (state.upgrades.mic >= targetMic) {
-questProgress.textContent = "Забрать +15 🟨";
-questProgress.style.background = "#43a047";
-} else {
-questProgress.textContent = state.upgrades.mic + "/" + targetMic;
-questProgress.style.background = "rgba(255,255,255,0.12)";
+if (hudRefs.chapterTitleEl) {
+hudRefs.chapterTitleEl.textContent = "Глава " + state.chapter + "-" + state.stage;
+}
+if (hudRefs.questDescEl) {
+hudRefs.questDescEl.textContent = "Улучшите МИКРОФОН до ур. " + targetMic;
+}
+if (hudRefs.questProgressEl) {
+hudRefs.questProgressEl.textContent = state.upgrades.mic >= targetMic
+? "Готово!"
+: state.upgrades.mic + "/" + targetMic;
 }
 }
-// Эффекты на сцене (купюры, вылетающий доход, импульс тапа)
+// Эффекты кликов и зажатия
 var floatingTexts = new Array();
 var flyingBills = new Array();
 var tapBounce = 0;
-function handleSceneTap(clientX, clientY) {
+var isPointerDown = false;
+var holdX = window.innerWidth * 0.5;
+var holdY = window.innerHeight * 0.5;
+var holdTimer = 0;
+function triggerIncomeTap(clientX, clientY) {
 initAudio();
 ensureVideoPlaying();
 var isCrit = Math.random() < 0.14;
@@ -1083,31 +1046,62 @@ state.fans += 1;
 }
 tapBounce = 1.0;
 floatingTexts.push({
-x: clientX + (Math.random() * 40 - 20),
-y: clientY - 20,
-vy: -1.8,
+x: clientX + (Math.random() * 44 - 22),
+y: clientY - 24,
+vy: -2.0,
 alpha: 1.0,
 text: (isCrit ? "CRIT! +$" : "+$") + formatNumber(gain),
 crit: isCrit
 });
-var billCount = isCrit ? 5 : 2;
+var billCount = isCrit ? 4 : 2;
 for (var i = 0; i < billCount; i++) {
 flyingBills.push({
 x: clientX,
 y: clientY,
 vx: (Math.random() - 0.5) * 6,
-vy: -3 - Math.random() * 4,
+vy: -3.2 - Math.random() * 3.8,
 rot: Math.random() * Math.PI * 2,
-vrot: (Math.random() - 0.5) * 0.2,
+vrot: (Math.random() - 0.5) * 0.22,
 alpha: 1.0
 });
 }
 updateHUD();
+if (state.menuOpen) {
 renderShopItems();
 }
-canvas.addEventListener("pointerdown", function (e) {
-handleSceneTap(e.clientX, e.clientY);
-});
+}
+function isInteractiveTarget(target) {
+if (!target) return false;
+var el = target;
+while (el && el !== document.body) {
+var tag = (el.tagName || "").toUpperCase();
+if (tag === "BUTTON" || (el.dataset && el.dataset.rapBound)) return true;
+if (el === shopOverlay || el === resetBtn) return true;
+el = el.parentElement;
+}
+return false;
+}
+// Глобальный перехват нажатий и зажатий по всему экрану (работает даже поверх прозрачных слоёв)
+document.addEventListener("pointerdown", function (e) {
+if (isInteractiveTarget(e.target)) return;
+isPointerDown = true;
+holdX = e.clientX;
+holdY = e.clientY;
+holdTimer = 0;
+triggerIncomeTap(holdX, holdY);
+}, true);
+document.addEventListener("pointermove", function (e) {
+if (isPointerDown) {
+holdX = e.clientX;
+holdY = e.clientY;
+}
+}, true);
+document.addEventListener("pointerup", function () {
+isPointerDown = false;
+}, true);
+document.addEventListener("pointercancel", function () {
+isPointerDown = false;
+}, true);
 function resizeCanvas() {
 var dpr = Math.min(window.devicePixelRatio || 1, 2);
 canvas.width = Math.floor(window.innerWidth * dpr);
@@ -1115,7 +1109,6 @@ canvas.height = Math.floor(window.innerHeight * dpr);
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 window.addEventListener("resize", resizeCanvas);
-// Отрисовка объекта с плавной морф-анимацией при апгрейде
 function drawMorphableSprite(oldSprite, newSprite, fallbackFn, isUpgraded, morphState, x, y, targetW, targetH) {
 var progress = isUpgraded ? (morphState.active ? morphState.progress : 1) : 0;
 if (progress <= 0.01) {
@@ -1136,7 +1129,6 @@ fallbackFn(ctx, x, y, targetW, targetH);
 }
 return;
 }
-// Морф-переход: старый плавно исчезает, новый проявляется с лёгким увеличением и вспышкой
 ctx.save();
 ctx.globalAlpha = 1 - progress;
 if (oldSprite) {
@@ -1154,7 +1146,6 @@ if (newSprite) {
 ctx.drawImage(newSprite, -targetW * 0.5, -targetH, targetW, targetH);
 }
 ctx.restore();
-// Золотистое сияние во время трансформации
 ctx.save();
 ctx.globalAlpha = Math.sin(progress * Math.PI) * 0.65;
 var grad = ctx.createRadialGradient(x, y - targetH * 0.5, 5, x, y - targetH * 0.5, targetW * 0.65);
@@ -1173,25 +1164,30 @@ var dt = Math.min(0.05, (now - lastTime) / 1000);
 lastTime = now;
 var w = window.innerWidth;
 var h = window.innerHeight;
-// Пассивный доход и спад энергии
+// Непрерывный доход при зажатии пальца (каждые 0.14 сек)
+if (isPointerDown) {
+holdTimer += dt;
+if (holdTimer >= 0.14) {
+holdTimer = 0;
+triggerIncomeTap(holdX, holdY);
+}
+}
 passiveTimer += dt;
 if (passiveTimer >= 1.0) {
 var pInc = getPassiveIncome();
 if (pInc > 0) {
 state.money += pInc;
 updateHUD();
-renderShopItems();
+if (state.menuOpen) renderShopItems();
 }
 saveState();
 passiveTimer = 0;
 }
 if (state.energy > 0) {
 state.energy = Math.max(0, state.energy - 9 * dt);
-energyBarFill.style.width = Math.min(100, (state.energy / state.maxEnergy) * 100) + "%";
 }
 tapBounce = Math.max(0, tapBounce - dt * 5.5);
 beatPulse = Math.max(0, beatPulse - dt * 4.5);
-// Обновление прогресса морф-анимаций
 var morphKeys = new Array("mic", "house", "car");
 for (var mk = 0; mk < morphKeys.length; mk++) {
 var mObj = state.morphs[morphKeys[mk]];
@@ -1203,7 +1199,6 @@ mObj.active = false;
 }
 }
 }
-// Управление скоростью видео-анимации рэпера под бит и энергию
 if (rapperVideo && rapperVideoReady) {
 var targetRate = 0.95 + (state.energy / state.maxEnergy) * 0.45 + tapBounce * 0.25;
 if (Math.abs(rapperVideo.playbackRate - targetRate) > 0.04) {
@@ -1248,26 +1243,11 @@ ctx.fillStyle = hypeGrad;
 ctx.fillRect(0, 0, w, h);
 ctx.restore();
 }
-// Эквалайзер на заднем плане под бит
-var barCount = 18;
-var eqWidth = Math.min(w * 0.85, 420);
-var eqStartX = (w - eqWidth) * 0.5;
-var eqBaseY = h * 0.58;
-ctx.save();
-for (var b = 0; b < barCount; b++) {
-var wave = Math.sin(now * 0.008 + b * 0.65) * 0.5 + 0.5;
-var barH = 8 + wave * (18 + beatPulse * 34 + tapBounce * 22);
-var bx = eqStartX + (b / barCount) * eqWidth;
-var bw = (eqWidth / barCount) * 0.65;
-ctx.fillStyle = state.energy >= 90 ? "rgba(255, 215, 64, 0.38)" : "rgba(0, 229, 255, 0.25)";
-ctx.fillRect(bx, eqBaseY - barH, bw, barH);
-}
-ctx.restore();
 var groundY = h * 0.72;
-// 2. Дом (слева на заднем плане)
-var houseH = Math.min(h * 0.25, 190);
+// 2. Дом (слева)
+var houseH = Math.min(h * 0.24, 185);
 var houseW = houseH * 1.25;
-var houseX = w * 0.22;
+var houseX = w * 0.2;
 var houseY = groundY - h * 0.04;
 drawMorphableSprite(
 processedSprites.houseOld,
@@ -1280,7 +1260,7 @@ houseY,
 houseW,
 houseH
 );
-// 3. Машина (справа на заднем плане)
+// 3. Машина (справа)
 var carH = Math.min(h * 0.16, 125);
 var carW = carH * 1.9;
 var carX = w * 0.77;
@@ -1299,10 +1279,9 @@ carH
 // 4. Анимированный рэпер в центре
 var rapperH = Math.min(h * 0.36, 275);
 var rapperW = rapperH * 0.62;
-var rapperX = w * 0.46;
+var rapperX = w * 0.44;
 var bobY = Math.sin(now * 0.009) * 3 - tapBounce * 10 - beatPulse * 4;
 var rapperY = groundY + bobY;
-// Тень под рэпером
 ctx.save();
 ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
 ctx.beginPath();
@@ -1333,7 +1312,7 @@ ctx.restore();
 // 5. Микрофон перед рэпером
 var micH = rapperH * 0.68;
 var micW = micH * 0.52;
-var micX = rapperX + rapperW * 0.42;
+var micX = rapperX + rapperW * 0.44;
 var micY = groundY + 4;
 drawMorphableSprite(
 processedSprites.micOld,
@@ -1392,10 +1371,9 @@ ctx.restore();
 requestAnimationFrame(gameLoop);
 }
 loadState();
+bindExistingDOM();
 resizeCanvas();
 preloadAllAssets();
-updateTabStyles();
-renderShopItems();
 updateHUD();
 requestAnimationFrame(gameLoop);
 })();
