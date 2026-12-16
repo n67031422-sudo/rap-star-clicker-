@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const SAVE_KEY = 'rapStarDOMV6';
+  const SAVE_KEY = 'rapStarDOMV7';
 
   const ASSET_PATHS = {
     bg: 'bg-street.png',
@@ -263,7 +263,6 @@
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
-    // If PNG already has clean alpha transparency (e.g. mic-old.png or car-old.png), keep it intact!
     if (hasExistingTransparency(data, w, h) && !opts.forceCutout) {
       return cropCanvasToContent(canvas, 4);
     }
@@ -362,7 +361,6 @@
       }
     }
 
-    // Soften 1px halo around cutout
     const nextAlpha = new Uint8ClampedArray(total);
     for (let i = 0; i < total; i += 1) {
       nextAlpha[i] = data[i * 4 + 3];
@@ -375,9 +373,9 @@
 
         let zeroNeighbors = 0;
         if (data[(idx - 1) * 4 + 3] === 0) zeroNeighbors += 1;
-if (data[(idx + 1) * 4 + 3] === 0) zeroNeighbors += 1;
-if (data[(idx - w) * 4 + 3] === 0) zeroNeighbors += 1;
-if (data[(idx + w) * 4 + 3] === 0) zeroNeighbors += 1;
+        if (data[(idx + 1) * 4 + 3] === 0) zeroNeighbors += 1;
+        if (data[(idx - w) * 4 + 3] === 0) zeroNeighbors += 1;
+        if (data[(idx + w) * 4 + 3] === 0) zeroNeighbors += 1;
 if (zeroNeighbors > 0) {
 const p = idx * 4;
 const lum = (data[p] + data[p + 1] + data[p + 2]) / 3;
@@ -578,7 +576,7 @@ osc.start(t);
 osc.stop(t + 0.19);
 }
 }
-// --- DOM UI (Strict document.createElement, zero HTML strings) ---
+// --- DOM UI ---
 function injectStyles() {
 const style = document.createElement('style');
 style.textContent = [
@@ -587,12 +585,12 @@ style.textContent = [
 '#game-root { position: relative; width: 100%; height: 100%; overflow: hidden; }',
 '#scene-canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }',
 '.hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; gap: 8px; }',
-'.quest-card { background: rgba(20, 22, 28, 0.84); border: 1px solid rgba(255, 200, 60, 0.45); border-radius: 14px; padding: 9px 12px; max-width: 64%; backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,0.35); }',
+'.quest-card { background: rgba(20, 22, 28, 0.84); border: 1px solid rgba(255, 200, 60, 0.45); border-radius: 14px; padding: 9px 12px; max-width: 62%; backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,0.35); }',
 '.quest-title { font-size: 12px; font-weight: 800; color: #ffcf4d; margin-bottom: 2px; }',
 '.quest-sub { font-size: 11px; color: #e8ecf4; line-height: 1.25; }',
 '.hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }',
 '.pill-badge { background: rgba(20, 22, 28, 0.84); border: 1px solid rgba(255,255,255,0.16); border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; backdrop-filter: blur(8px); cursor: pointer; color: #fff; }',
-'.pill-badge.danger { border-color: rgba(255, 100, 100, 0.35); color: #ffb4b4; font-size: 11px; padding: 4px 10px; }',
+'.pill-badge.danger { border-color: rgba(255, 100, 100, 0.45); color: #ffb4b4; font-size: 11px; padding: 4px 10px; }',
 '.stats-row { position: absolute; top: 76px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; z-index: 10; }',
 '.stat-chip { background: rgba(18, 20, 26, 0.78); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 5px 9px; font-size: 12px; font-weight: 700; backdrop-filter: blur(6px); }',
 '.hype-wrap { position: absolute; left: 14px; right: 14px; bottom: 84px; height: 22px; background: rgba(18, 20, 26, 0.85); border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); overflow: hidden; z-index: 10; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }',
@@ -748,352 +746,299 @@ if (state.soundOn) ensureAudio();
 saveState();
 updateHUD();
 });
-  // --- MORPH ANIMATION STATE ---
-
-  const morphState = {
-    house: {
-      upgraded: state.upgrades.house >= 2,
-      progress: state.upgrades.house >= 2 ? 1 : 0,
-      animating: false,
-      flash: 0
-    },
-    car: {
-      upgraded: state.upgrades.car >= 2,
-      progress: state.upgrades.car >= 2 ? 1 : 0,
-      animating: false,
-      flash: 0
-    },
-    mic: {
-      upgraded: state.upgrades.mic >= 2,
-      progress: state.upgrades.mic >= 2 ? 1 : 0,
-      animating: false,
-      flash: 0
-    }
-  };
-
-  resetBtn.addEventListener('click', () => {
-    state = createDefaultState();
-    morphState.house.upgraded = false;
-    morphState.house.progress = 0;
-    morphState.house.animating = false;
-    morphState.house.flash = 0;
-
-    morphState.car.upgraded = false;
-    morphState.car.progress = 0;
-    morphState.car.animating = false;
-    morphState.car.flash = 0;
-
-    morphState.mic.upgraded = false;
-    morphState.mic.progress = 0;
-    morphState.mic.animating = false;
-    morphState.mic.flash = 0;
-
-    saveState();
-    renderDrawer();
-    updateHUD();
-  });
-
-  const particles = new Array();
-  const floatingTexts = new Array();
-  const shockwaves = new Array();
-
-  function spawnUpgradeCelebration(nx, ny, label) {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const cx = w * nx;
-    const cy = h * ny;
-
-    shockwaves.push({
-      x: cx,
-      y: cy,
-      radius: 10,
-      maxRadius: Math.min(w, h) * 0.34,
-      alpha: 1
-    });
-
-    for (let i = 0; i < 32; i += 1) {
-      const angle = (Math.PI * 2 * i) / 32 + (Math.random() - 0.5) * 0.2;
-      const speed = 90 + Math.random() * 210;
-      particles.push({
-        x: cx,
-        y: cy,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 60,
-        size: 4 + Math.random() * 5,
-        color: i % 2 === 0 ? '#ffcf4d' : '#ffffff',
-        life: 0.85 + Math.random() * 0.4,
-        maxLife: 1.25
-      });
-    }
-
-    floatingTexts.push({
-      x: cx,
-      y: cy - 20,
-      vy: -55,
-      text: label,
-      color: '#ffcf4d',
-      scale: 1.2,
-      life: 1.4,
-      maxLife: 1.4
-    });
-  }
-
-  function triggerUpgrade(cfg) {
-    const cost = getUpgradeCost(cfg);
-    if (state.cash < cost) return;
-
-    ensureAudio();
-    state.cash -= cost;
-    state.upgrades[cfg.id] = (state.upgrades[cfg.id] || 1) + 1;
-    state.fame += cfg.fameBonus;
-    state.hype = Math.min(100, state.hype + 12);
-
-    playUpgradeSound();
-
-    const newLvl = state.upgrades[cfg.id];
-    if (cfg.id === 'house' && newLvl >= 2 && !morphState.house.upgraded) {
-      morphState.house.upgraded = true;
-      morphState.house.animating = true;
-      morphState.house.flash = 1;
-      spawnUpgradeCelebration(0.28, 0.56, 'НОВЫЙ ОСОБНЯК!');
-    } else if (cfg.id === 'car' && newLvl >= 2 && !morphState.car.upgraded) {
-      morphState.car.upgraded = true;
-      morphState.car.animating = true;
-      morphState.car.flash = 1;
-      spawnUpgradeCelebration(0.76, 0.67, 'MAYBACH КУПЛЕН!');
-    } else if (cfg.id === 'mic' && newLvl >= 2 && !morphState.mic.upgraded) {
-      morphState.mic.upgraded = true;
-      morphState.mic.animating = true;
-      morphState.mic.flash = 1;
-      spawnUpgradeCelebration(0.62, 0.74, 'ЗОЛОТОЙ МИКРОФОН!');
-    } else {
-      spawnUpgradeCelebration(0.48, 0.65, cfg.tabLabel.toUpperCase() + ' УР. ' + newLvl + '!');
-    }
-
-    saveState();
-    renderDrawer();
-    updateHUD();
-  }
-
-  function renderDrawer() {
-    while (drawerBody.firstChild) {
-      drawerBody.removeChild(drawerBody.firstChild);
-    }
-
-    if (!activeTabId) return;
-    const cfg = UPGRADE_CONFIG.find((c) => c.id === activeTabId);
-    if (!cfg) return;
-
-    drawerTitle.textContent = cfg.tabIcon + ' ' + cfg.title;
-
-    const lvl = state.upgrades[cfg.id] || 1;
-    const cost = getUpgradeCost(cfg);
-
-    const card = document.createElement('div');
-    card.className = 'upgrade-card';
-
-    const row = document.createElement('div');
-    row.className = 'upg-row';
-
-    const nameEl = document.createElement('div');
-    nameEl.className = 'upg-name';
-    nameEl.textContent = cfg.tabLabel;
-    row.appendChild(nameEl);
-
-    const lvlEl = document.createElement('div');
-    lvlEl.className = 'upg-lvl';
-    lvlEl.textContent = 'Уровень ' + lvl;
-    row.appendChild(lvlEl);
-
-    card.appendChild(row);
-
-    const descEl = document.createElement('div');
-    descEl.className = 'upg-desc';
-    descEl.textContent = cfg.desc;
-    card.appendChild(descEl);
-
-    const statsEl = document.createElement('div');
-    statsEl.className = 'upg-stats';
-    const parts = new Array();
-    if (cfg.tapBonus > 0) parts.push('+' + formatMoney(cfg.tapBonus) + ' за тап');
-    if (cfg.passiveBonus > 0) parts.push('+' + formatMoney(cfg.passiveBonus) + '/сек');
-    parts.push('+' + cfg.fameBonus + ' фанатов');
-    statsEl.textContent = 'Бонус: ' + parts.join(' • ');
-    card.appendChild(statsEl);
-
-    const buyBtn = document.createElement('button');
-    buyBtn.className = 'buy-btn';
-    buyBtn.type = 'button';
-    buyBtn.disabled = state.cash < cost;
-    buyBtn.textContent = 'Улучшить за ' + formatMoney(cost);
-    buyBtn.addEventListener('click', () => triggerUpgrade(cfg));
-    card.appendChild(buyBtn);
-
-    drawerBody.appendChild(card);
-  }
-
-  function updateHUD() {
-    const upgradedCount =
-      (state.upgrades.mic >= 2 ? 1 : 0) +
-      (state.upgrades.house >= 2 ? 1 : 0) +
-      (state.upgrades.car >= 2 ? 1 : 0);
-
-    if (upgradedCount < 3) {
-      questTitle.textContent = 'Глава 1: Из грязи в князи';
-      questSub.textContent = 'Обнови Микрофон, Дом и Тачку (' + upgradedCount + '/3)';
-    } else {
-      questTitle.textContent = 'Глава 2: Король улиц';
-      questSub.textContent = 'Прокачивай студию и собирай миллионы фанатов!';
-    }
-
-    fameBadge.textContent = '👥 ' + formatNumber(state.fame);
-    beatBtn.textContent = state.soundOn ? '🎧 Бит: ВКЛ' : '🔇 Бит: ВЫКЛ';
-
-    cashChip.textContent = '💵 ' + formatMoney(state.cash);
-    incomeChip.textContent = '📈 ' + formatMoney(getPassiveIncome()) + '/сек';
-    tapChip.textContent = '🎤 ' + formatMoney(getTapPower()) + '/тап';
-
-    const hypePct = Math.max(0, Math.min(100, Math.round(state.hype)));
-    hypeFill.style.width = hypePct + '%';
-    hypeLabel.textContent = '⚡ ХАЙП ' + hypePct + '%';
-
-    TAB_ORDER.forEach((id) => {
-      const btn = navButtons[id];
-      if (!btn) return;
-      if (activeTabId === id) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
-    });
-
-    if (activeTabId) {
-      const buyBtn = drawerBody.querySelector('.buy-btn');
-      const cfg = UPGRADE_CONFIG.find((c) => c.id === activeTabId);
-      if (buyBtn && cfg) {
-        buyBtn.disabled = state.cash < getUpgradeCost(cfg);
-      }
-    }
-  }
-
-  // --- CANVAS INTERACTION & RENDERING ---
-
-  let rapperBounce = 0;
-  let beatPulse = 0;
-
-  function handleSceneTap(clientX, clientY) {
-    ensureAudio();
-
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-
-    const gain = getTapPower();
-    state.cash += gain;
-    state.fame += 1;
-    state.totalClicks += 1;
-    state.hype = Math.min(100, state.hype + 2.5);
-    rapperBounce = 1;
-
-    floatingTexts.push({
-      x: x + (Math.random() - 0.5) * 24,
-      y: y - 10,
-      vy: -75,
-      text: '+' + formatMoney(gain),
-      color: state.hype >= 75 ? '#ffcf4d' : '#6ee7b7',
-      scale: state.hype >= 75 ? 1.15 : 1,
-      life: 0.95,
-      maxLife: 0.95
-    });
-
-    for (let i = 0; i < 6; i += 1) {
-      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
-      const spd = 50 + Math.random() * 90;
-      particles.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        size: 3 + Math.random() * 3,
-        color: '#ffcf4d',
-        life: 0.55,
-        maxLife: 0.55
-      });
-    }
-
-    updateHUD();
-  }
-
-  canvas.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    handleSceneTap(e.clientX, e.clientY);
-  });
-
-  function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  window.addEventListener('resize', resizeCanvas);
-  resizeCanvas();
-
-  function drawCoverBackground(img, w, h) {
-    if (!img || !img.width || !img.height) {
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#4b6584');
-      grad.addColorStop(1, '#2d3436');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      return;
-    }
-
-    const iw = img.width;
-    const ih = img.height;
-    const scale = Math.max(w / iw, h / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
-    const dx = (w - dw) * 0.5;
-    const dy = (h - dh) * 0.65;
-    ctx.drawImage(img, dx, dy, dw, dh);
-  }
-
-  function drawGroundShadow(cx, cy, rx, ry, alpha) {
-    ctx.save();
-    const grad = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx);
-    grad.addColorStop(0, 'rgba(0, 0, 0, ' + alpha + ')');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawMorphingProp(oldSprite, newSprite, morph, oldBox, newBox, shadowCfg) {
-    if (!oldSprite && !newSprite) return;
-
-    const t = morph.progress;
-    const activeBox = t >= 0.5 ? newBox : oldBox;
-
-    if (shadowCfg) {
-      drawGroundShadow(
-        activeBox.cx,
-        activeBox.bottomY - shadowCfg.offsetY,
-        shadowCfg.rx,
-        shadowCfg.ry,
-        shadowCfg.alpha
-      );
-    }
-
-    function drawSingle(sprite, box, alpha, scaleMult) {
-      if (!sprite || alpha <= 0.01) return;
-      const ratio = Math.min(box.maxW / sprite.width, box.maxH / sprite.height);
-      const dw = sprite.width * ratio * scaleMult;
-      const dh = sprite.height * ratio * scaleMult;
+// --- MORPH ANIMATION STATE ---
+const morphState = {
+house: {
+upgraded: state.upgrades.house >= 2,
+progress: state.upgrades.house >= 2 ? 1 : 0,
+animating: false,
+flash: 0
+},
+car: {
+upgraded: state.upgrades.car >= 2,
+progress: state.upgrades.car >= 2 ? 1 : 0,
+animating: false,
+flash: 0
+},
+mic: {
+upgraded: state.upgrades.mic >= 2,
+progress: state.upgrades.mic >= 2 ? 1 : 0,
+animating: false,
+flash: 0
+}
+};
+resetBtn.addEventListener('click', () => {
+state = createDefaultState();
+morphState.house.upgraded = false;
+morphState.house.progress = 0;
+morphState.house.animating = false;
+morphState.house.flash = 0;
+morphState.car.upgraded = false;
+morphState.car.progress = 0;
+morphState.car.animating = false;
+morphState.car.flash = 0;
+morphState.mic.upgraded = false;
+morphState.mic.progress = 0;
+morphState.mic.animating = false;
+morphState.mic.flash = 0;
+saveState();
+renderDrawer();
+updateHUD();
+});
+const particles = new Array();
+const floatingTexts = new Array();
+const shockwaves = new Array();
+function spawnUpgradeCelebration(nx, ny, label) {
+const w = window.innerWidth;
+const h = window.innerHeight;
+const cx = w * nx;
+const cy = h * ny;
+shockwaves.push({
+x: cx,
+y: cy,
+radius: 10,
+maxRadius: Math.min(w, h) * 0.34,
+alpha: 1
+});
+for (let i = 0; i < 32; i += 1) {
+const angle = (Math.PI * 2 * i) / 32 + (Math.random() - 0.5) * 0.2;
+const speed = 90 + Math.random() * 210;
+particles.push({
+x: cx,
+y: cy,
+vx: Math.cos(angle) * speed,
+vy: Math.sin(angle) * speed - 60,
+size: 4 + Math.random() * 5,
+color: i % 2 === 0 ? '#ffcf4d' : '#ffffff',
+life: 0.85 + Math.random() * 0.4,
+maxLife: 1.25
+});
+}
+floatingTexts.push({
+x: cx,
+y: cy - 20,
+vy: -55,
+text: label,
+color: '#ffcf4d',
+scale: 1.2,
+life: 1.4,
+maxLife: 1.4
+});
+}
+function triggerUpgrade(cfg) {
+const cost = getUpgradeCost(cfg);
+if (state.cash < cost) return;
+ensureAudio();
+state.cash -= cost;
+state.upgrades[cfg.id] = (state.upgrades[cfg.id] || 1) + 1;
+state.fame += cfg.fameBonus;
+state.hype = Math.min(100, state.hype + 12);
+playUpgradeSound();
+const newLvl = state.upgrades[cfg.id];
+if (cfg.id === 'house' && newLvl >= 2 && !morphState.house.upgraded) {
+morphState.house.upgraded = true;
+morphState.house.animating = true;
+morphState.house.flash = 1;
+spawnUpgradeCelebration(0.28, 0.56, 'НОВЫЙ ОСОБНЯК!');
+} else if (cfg.id === 'car' && newLvl >= 2 && !morphState.car.upgraded) {
+morphState.car.upgraded = true;
+morphState.car.animating = true;
+morphState.car.flash = 1;
+spawnUpgradeCelebration(0.76, 0.67, 'MAYBACH КУПЛЕН!');
+} else if (cfg.id === 'mic' && newLvl >= 2 && !morphState.mic.upgraded) {
+morphState.mic.upgraded = true;
+morphState.mic.animating = true;
+morphState.mic.flash = 1;
+spawnUpgradeCelebration(0.62, 0.74, 'ЗОЛОТОЙ МИКРОФОН!');
+} else {
+spawnUpgradeCelebration(0.48, 0.65, cfg.tabLabel.toUpperCase() + ' УР. ' + newLvl + '!');
+}
+saveState();
+renderDrawer();
+updateHUD();
+}
+function renderDrawer() {
+while (drawerBody.firstChild) {
+drawerBody.removeChild(drawerBody.firstChild);
+}
+if (!activeTabId) return;
+const cfg = UPGRADE_CONFIG.find((c) => c.id === activeTabId);
+if (!cfg) return;
+drawerTitle.textContent = cfg.tabIcon + ' ' + cfg.title;
+const lvl = state.upgrades[cfg.id] || 1;
+const cost = getUpgradeCost(cfg);
+const card = document.createElement('div');
+card.className = 'upgrade-card';
+const row = document.createElement('div');
+row.className = 'upg-row';
+const nameEl = document.createElement('div');
+nameEl.className = 'upg-name';
+nameEl.textContent = cfg.tabLabel;
+row.appendChild(nameEl);
+const lvlEl = document.createElement('div');
+lvlEl.className = 'upg-lvl';
+lvlEl.textContent = 'Уровень ' + lvl;
+row.appendChild(lvlEl);
+card.appendChild(row);
+const descEl = document.createElement('div');
+descEl.className = 'upg-desc';
+descEl.textContent = cfg.desc;
+card.appendChild(descEl);
+const statsEl = document.createElement('div');
+statsEl.className = 'upg-stats';
+const parts = new Array();
+if (cfg.tapBonus > 0) parts.push('+' + formatMoney(cfg.tapBonus) + ' за тап');
+if (cfg.passiveBonus > 0) parts.push('+' + formatMoney(cfg.passiveBonus) + '/сек');
+parts.push('+' + cfg.fameBonus + ' фанатов');
+statsEl.textContent = 'Бонус: ' + parts.join(' • ');
+card.appendChild(statsEl);
+const buyBtn = document.createElement('button');
+buyBtn.className = 'buy-btn';
+buyBtn.type = 'button';
+buyBtn.disabled = state.cash < cost;
+buyBtn.textContent = 'Улучшить за ' + formatMoney(cost);
+buyBtn.addEventListener('click', () => triggerUpgrade(cfg));
+card.appendChild(buyBtn);
+drawerBody.appendChild(card);
+}
+function updateHUD() {
+const upgradedCount =
+(state.upgrades.mic >= 2 ? 1 : 0) +
+(state.upgrades.house >= 2 ? 1 : 0) +
+(state.upgrades.car >= 2 ? 1 : 0);
+if (upgradedCount < 3) {
+questTitle.textContent = 'Глава 1: Из грязи в князи';
+questSub.textContent = 'Обнови Микрофон, Дом и Тачку (' + upgradedCount + '/3)';
+} else {
+questTitle.textContent = 'Глава 2: Король улиц';
+questSub.textContent = 'Прокачивай студию и собирай миллионы фанатов!';
+}
+fameBadge.textContent = '👥 ' + formatNumber(state.fame);
+beatBtn.textContent = state.soundOn ? '🎧 Бит: ВКЛ' : '🔇 Бит: ВЫКЛ';
+cashChip.textContent = '💵 ' + formatMoney(state.cash);
+incomeChip.textContent = '📈 ' + formatMoney(getPassiveIncome()) + '/сек';
+tapChip.textContent = '🎤 ' + formatMoney(getTapPower()) + '/тап';
+const hypePct = Math.max(0, Math.min(100, Math.round(state.hype)));
+hypeFill.style.width = hypePct + '%';
+hypeLabel.textContent = '⚡ ХАЙП ' + hypePct + '%';
+TAB_ORDER.forEach((id) => {
+const btn = navButtons[id];
+if (!btn) return;
+if (activeTabId === id) {
+btn.classList.add('active');
+} else {
+btn.classList.remove('active');
+}
+});
+if (activeTabId) {
+const buyBtn = drawerBody.querySelector('.buy-btn');
+const cfg = UPGRADE_CONFIG.find((c) => c.id === activeTabId);
+if (buyBtn && cfg) {
+buyBtn.disabled = state.cash < getUpgradeCost(cfg);
+}
+}
+}
+// --- CANVAS INTERACTION & RENDERING ---
+let rapperBounce = 0;
+let beatPulse = 0;
+function handleSceneTap(clientX, clientY) {
+ensureAudio();
+const rect = canvas.getBoundingClientRect();
+const x = clientX - rect.left;
+const y = clientY - rect.top;
+const gain = getTapPower();
+state.cash += gain;
+state.fame += 1;
+state.totalClicks += 1;
+state.hype = Math.min(100, state.hype + 2.5);
+rapperBounce = 1;
+floatingTexts.push({
+x: x + (Math.random() - 0.5) * 24,
+y: y - 10,
+vy: -75,
+text: '+' + formatMoney(gain),
+color: state.hype >= 75 ? '#ffcf4d' : '#6ee7b7',
+scale: state.hype >= 75 ? 1.15 : 1,
+life: 0.95,
+maxLife: 0.95
+});
+for (let i = 0; i < 6; i += 1) {
+const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+const spd = 50 + Math.random() * 90;
+particles.push({
+x,
+y,
+vx: Math.cos(ang) * spd,
+vy: Math.sin(ang) * spd,
+size: 3 + Math.random() * 3,
+color: '#ffcf4d',
+life: 0.55,
+maxLife: 0.55
+});
+}
+updateHUD();
+}
+canvas.addEventListener('pointerdown', (e) => {
+e.preventDefault();
+handleSceneTap(e.clientX, e.clientY);
+});
+function resizeCanvas() {
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const w = window.innerWidth;
+const h = window.innerHeight;
+canvas.width = Math.floor(w * dpr);
+canvas.height = Math.floor(h * dpr);
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+function drawCoverBackground(img, w, h) {
+if (!img || !img.width || !img.height) {
+const grad = ctx.createLinearGradient(0, 0, 0, h);
+grad.addColorStop(0, '#4b6584');
+grad.addColorStop(1, '#2d3436');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+return;
+}
+const iw = img.width;
+const ih = img.height;
+const scale = Math.max(w / iw, h / ih);
+const dw = iw * scale;
+const dh = ih * scale;
+const dx = (w - dw) * 0.5;
+const dy = (h - dh) * 0.65;
+ctx.drawImage(img, dx, dy, dw, dh);
+}
+function drawGroundShadow(cx, cy, rx, ry, alpha) {
+ctx.save();
+const grad = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx);
+grad.addColorStop(0, 'rgba(0, 0, 0, ' + alpha + ')');
+grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+function drawMorphingProp(oldSprite, newSprite, morph, oldBox, newBox, shadowCfg) {
+if (!oldSprite && !newSprite) return;
+const t = morph.progress;
+const activeBox = t >= 0.5 ? newBox : oldBox;
+if (shadowCfg) {
+drawGroundShadow(
+activeBox.cx,
+activeBox.bottomY - shadowCfg.offsetY,
+shadowCfg.rx,
+shadowCfg.ry,
+shadowCfg.alpha
+);
+}
+function drawSingle(sprite, box, alpha, scaleMult) {
+if (!sprite || alpha <= 0.01) return;
+const ratio = Math.min(box.maxW / sprite.width, box.maxH / sprite.height);
+const dw = sprite.width * ratio * scaleMult;
+const dh = sprite.height * ratio * scaleMult;
 const dx = box.cx - dw * 0.5;
 const dy = box.bottomY - dh;
 ctx.save();
@@ -1155,7 +1100,7 @@ ctx.textAlign = 'center';
 ctx.fillText('Загрузка улицы...', w * 0.5, h * 0.5);
 return;
 }
-// 2. House on the left lot (bigger & lower for new mansion so it fits perspective properly)
+// 2. House on the left lot
 drawMorphingProp(
 assets.houseOld,
 assets.houseNew,
@@ -1163,14 +1108,14 @@ morphState.house,
 {
 cx: w * 0.25,
 bottomY: h * 0.585,
-maxW: w * 0.44,
-maxH: h * 0.23
+maxW: w * 0.46,
+maxH: h * 0.25
 },
 {
 cx: w * 0.30,
-bottomY: h * 0.635,
-maxW: w * 0.62,
-maxH: h * 0.34
+bottomY: h * 0.64,
+maxW: w * 0.64,
+maxH: h * 0.36
 },
 {
 offsetY: 6,
@@ -1369,5 +1314,3 @@ updateHUD();
 });
 requestAnimationFrame(loop);
 })();
-
-
