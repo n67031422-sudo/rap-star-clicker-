@@ -2,6 +2,7 @@
   "use strict";
 
   var SAVE_KEY = "rapStarDOMV7";
+  var BUILD_TAG = "v11";
 
   var ASSET_PATHS = {
     bgStreet: "bg-street.png",
@@ -152,7 +153,6 @@
     return Math.floor(base * Math.pow(mult, key === "girl" ? lvl : lvl - 1));
   }
 
-  // Запасной векторный спрайт купюры (точная копия твоей картинки на случай, если bill.png ещё не загружен)
   function createFallbackBillCanvas() {
     var c = document.createElement("canvas");
     c.width = 160;
@@ -173,22 +173,18 @@
       g.closePath();
     }
 
-    // Светло-зелёная внешняя окантовка
     traceWaveBill(148, 82);
     g.fillStyle = "#b9f68c";
     g.fill();
 
-    // Чёрный контур
     traceWaveBill(134, 70);
     g.fillStyle = "#111612";
     g.fill();
 
-    // Основное зелёное тело купюры
     traceWaveBill(120, 58);
     g.fillStyle = "#69d836";
     g.fill();
 
-    // Тёмно-зелёные угловые вырезы и кружки
     g.fillStyle = "#3ca81e";
     g.beginPath();
     g.arc(-44, -16, 7, 0, Math.PI * 2);
@@ -197,13 +193,11 @@
     g.arc(44, 16, 7, 0, Math.PI * 2);
     g.fill();
 
-    // Центральный круг
     g.fillStyle = "#48bd25";
     g.beginPath();
     g.arc(0, 0, 23, 0, Math.PI * 2);
     g.fill();
 
-    // Белый знак доллара
     g.fillStyle = "#ffffff";
     g.font = "900 34px sans-serif";
     g.textAlign = "center";
@@ -219,7 +213,7 @@
   function processSpriteImage(img, cropBottomRightWatermark, featherEdges) {
     var w = img.naturalWidth || img.width;
     var h = img.naturalHeight || img.height;
-    if (!w || !h) return null;
+    if (!w || !h) return img;
 
     var c = document.createElement("canvas");
     c.width = w;
@@ -293,7 +287,7 @@
       var b = data[i + 2];
       var diffCorner = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
       var isWhite = r > 220 && g > 220 && b > 220 && Math.abs(r - g) < 25 && Math.abs(g - b) < 25;
-      return diffCorner < 58 || isWhite;
+      return diffCorner < 55 || isWhite;
     }
 
     for (var bx = 0; bx < w; bx++) {
@@ -364,11 +358,11 @@
         for (var fx = 1; fx < w - 1; fx++) {
           var fPos = fy * w + fx;
           var fIdx = fPos * 4;
-if (data[fIdx + 3] > 0) {
-var transparentNeighbors = 0;
-if (data[(fPos - 1) * 4 + 3] === 0) transparentNeighbors++;
-if (data[(fPos + 1) * 4 + 3] === 0) transparentNeighbors++;
-if (data[(fPos - w) * 4 + 3] === 0) transparentNeighbors++;
+          if (data[fIdx + 3] > 0) {
+            var transparentNeighbors = 0;
+            if (data[(fPos - 1) * 4 + 3] === 0) transparentNeighbors++;
+            if (data[(fPos + 1) * 4 + 3] === 0) transparentNeighbors++;
+            if (data[(fPos - w) * 4 + 3] === 0) transparentNeighbors++;
 if (data[(fPos + w) * 4 + 3] === 0) transparentNeighbors++;
 if (transparentNeighbors > 0) {
 var edgeDiff = Math.abs(data[fIdx] - bgR) + Math.abs(data[fIdx + 1] - bgG) + Math.abs(data[fIdx + 2] - bgB);
@@ -385,12 +379,12 @@ var minX = w;
 var minY = h;
 var maxX = 0;
 var maxY = 0;
-var hasOpaque = false;
+var opaquePixels = 0;
 for (var ty = 0; ty < h; ty++) {
 for (var tx = 0; tx < w; tx++) {
 var alpha = data[(ty * w + tx) * 4 + 3];
 if (alpha > 25) {
-hasOpaque = true;
+opaquePixels++;
 if (tx < minX) minX = tx;
 if (tx > maxX) maxX = tx;
 if (ty < minY) minY = ty;
@@ -398,7 +392,8 @@ if (ty > maxY) maxY = ty;
 }
 }
 }
-if (!hasOpaque) return img;
+// Если вырезалось слишком много (например, светлый объект на светлом фоне), возвращаем оригинал
+if (opaquePixels < w * h * 0.015) return img;
 var trimW = Math.max(1, maxX - minX + 1);
 var trimH = Math.max(1, maxY - minY + 1);
 var trimmed = document.createElement("canvas");
@@ -533,7 +528,7 @@ img.onload = function () {
 rawImages[key] = img;
 if (onReady) onReady(img);
 };
-img.src = src;
+img.src = src + "?v=" + BUILD_TAG;
 }
 function initRapperVideo() {
 var vid = document.createElement("video");
@@ -543,7 +538,7 @@ vid.playsInline = true;
 vid.setAttribute("playsinline", "true");
 vid.setAttribute("muted", "true");
 vid.preload = "auto";
-vid.src = VIDEO_PATH;
+vid.src = VIDEO_PATH + "?v=" + BUILD_TAG;
 vid.addEventListener("loadeddata", function () {
 rapperVideo = vid;
 rapperVideoReady = true;
@@ -590,7 +585,6 @@ loadSingleImage("bill", ASSET_PATHS.bill, function (img) {
 processedSprites.bill = processSpriteImage(img, false, true);
 });
 }
-// Встроенный хип-хоп бит
 var audioCtx = null;
 var beatTimer = null;
 var beatStep = 0;
@@ -783,7 +777,7 @@ topRightControls.style.flexDirection = "column";
 topRightControls.style.gap = "6px";
 document.body.appendChild(topRightControls);
 var soundBtn = document.createElement("button");
-soundBtn.textContent = "🔊 Бит: ВКЛ";
+soundBtn.textContent = "🔊 Бит: ВКЛ (" + BUILD_TAG + ")";
 soundBtn.style.padding = "5px 9px";
 soundBtn.style.borderRadius = "10px";
 soundBtn.style.border = "1px solid rgba(255, 213, 79, 0.5)";
@@ -796,7 +790,7 @@ soundBtn.style.boxShadow = "0 3px 8px rgba(0,0,0,0.4)";
 soundBtn.addEventListener("pointerdown", function (e) {
 e.stopPropagation();
 state.soundOn = !state.soundOn;
-soundBtn.textContent = state.soundOn ? "🔊 Бит: ВКЛ" : "🔇 Бит: ВЫКЛ";
+soundBtn.textContent = state.soundOn ? "🔊 Бит: ВКЛ (" + BUILD_TAG + ")" : "🔇 Бит: ВЫКЛ";
 soundBtn.style.color = state.soundOn ? "#ffd54f" : "#aaa";
 if (state.soundOn) {
 unlockAndStartAudio();
@@ -1020,7 +1014,6 @@ hudRefs.questProgressEl.textContent = state.upgrades.mic >= targetMic
 : state.upgrades.mic + "/" + targetMic;
 }
 }
-// Плотный денежный фонтан из купюр (как на референсе)
 var floatingTexts = new Array();
 var flyingBills = new Array();
 var tapBounce = 0;
@@ -1029,31 +1022,29 @@ var holdX = window.innerWidth * 0.5;
 var holdY = window.innerHeight * 0.5;
 var holdTimer = 0;
 function spawnDenseBillCluster(originX, originY, count) {
-// Ограничиваем максимум купюр на экране для плавных 60 FPS на телефоне
-if (flyingBills.length > 150) {
-flyingBills.splice(0, flyingBills.length - 150);
+if (flyingBills.length > 160) {
+flyingBills.splice(0, flyingBills.length - 160);
 }
 for (var i = 0; i < count; i++) {
-// Плотный спавн в компактном облаке вокруг точки тапа/персонажа
-var spreadX = (Math.random() - 0.5) * 95;
-var spreadY = (Math.random() - 0.5) * 55;
-var angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.45;
-var speed = 2.2 + Math.random() * 4.8;
+var spreadX = (Math.random() - 0.5) * 90;
+var spreadY = (Math.random() - 0.5) * 50;
+var angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4;
+var speed = 2.0 + Math.random() * 4.5;
 flyingBills.push({
 x: originX + spreadX,
 y: originY + spreadY,
-vx: Math.cos(angle) * speed * 1.35,
-vy: Math.sin(angle) * speed - 1.2,
+vx: Math.cos(angle) * speed * 1.3,
+vy: Math.sin(angle) * speed - 1.1,
 gravity: 0.14 + Math.random() * 0.08,
 drag: 0.985,
 flutterPhase: Math.random() * Math.PI * 2,
 flutterSpeed: 5 + Math.random() * 5,
 rot: (Math.random() - 0.5) * 1.6,
 vrot: (Math.random() - 0.5) * 0.14,
-scale: 0.78 + Math.random() * 0.34,
+scale: 0.8 + Math.random() * 0.35,
 alpha: 1.0,
 life: 0,
-maxLife: 1.4 + Math.random() * 0.65
+maxLife: 1.45 + Math.random() * 0.65
 });
 }
 }
@@ -1076,8 +1067,7 @@ alpha: 1.0,
 text: (isCrit ? "CRIT! +$" : "+$") + formatNumber(gain),
 crit: isCrit
 });
-// Плотная пачка купюр при каждом тапе и при удержании
-var billCount = isHoldTick ? (isCrit ? 10 : 6) : (isCrit ? 14 : 9);
+var billCount = isHoldTick ? (isCrit ? 10 : 7) : (isCrit ? 15 : 10);
 spawnDenseBillCluster(clientX, clientY - 15, billCount);
 updateHUD();
 if (state.menuOpen) {
@@ -1107,8 +1097,11 @@ document.addEventListener("touchstart", function (e) {
 unlockAndStartAudio();
 ensureVideoPlaying();
 if (e.touches && e.touches.length > 0) {
-holdX = e.touches[0].clientX;
-holdY = e.touches[0].clientY;
+var firstTouch = e.touches.item(0);
+if (firstTouch) {
+holdX = firstTouch.clientX;
+holdY = firstTouch.clientY;
+}
 }
 }, { passive: true });
 document.addEventListener("pointermove", function (e) {
@@ -1190,7 +1183,6 @@ var dt = Math.min(0.05, (now - lastTime) / 1000);
 lastTime = now;
 var w = window.innerWidth;
 var h = window.innerHeight;
-// Непрерывный плотный спавн купюр и денег при зажатии пальца
 if (isPointerDown) {
 holdTimer += dt;
 if (holdTimer >= 0.11) {
@@ -1232,7 +1224,6 @@ rapperVideo.playbackRate = Math.min(1.75, Math.max(0.85, targetRate));
 }
 }
 ctx.clearRect(0, 0, w, h);
-// 1. Фон улицы
 if (rawImages.bgStreet) {
 var bg = rawImages.bgStreet;
 var bgRatio = bg.width / bg.height;
@@ -1250,7 +1241,6 @@ offsetX = (w - drawW) * 0.5;
 }
 ctx.drawImage(bg, offsetX, offsetY, drawW, drawH);
 }
-// Золотое свечение сцены при высоком хайпе
 if (state.energy > 65) {
 var hypeAlpha = ((state.energy - 65) / 35) * 0.28;
 ctx.save();
@@ -1262,7 +1252,6 @@ ctx.fillRect(0, 0, w, h);
 ctx.restore();
 }
 var groundY = h * 0.73;
-// 2. Дом слева
 var houseOldH = Math.min(h * 0.22, 165);
 var houseNewH = Math.min(h * 0.28, 215);
 var houseX = w * 0.2;
@@ -1278,9 +1267,8 @@ houseOldH,
 houseNewH,
 w * 0.48
 );
-// 3. Машина справа
-var carOldH = Math.min(h * 0.16, 125);
-var carNewH = Math.min(h * 0.17, 135);
+var carOldH = Math.min(h * 0.17, 130);
+var carNewH = Math.min(h * 0.18, 140);
 var carX = w * 0.76;
 var carY = groundY - h * 0.01;
 drawMorphableProportional(
@@ -1294,7 +1282,6 @@ carOldH,
 carNewH,
 w * 0.52
 );
-// 4. Анимированный рэпер в центре
 var rapperH = Math.min(h * 0.37, 285);
 var rapperX = w * 0.44;
 var bobY = Math.sin(now * 0.009) * 3 - tapBounce * 10 - beatPulse * 4;
@@ -1326,7 +1313,6 @@ ctx.rotate(tilt);
 ctx.drawImage(sSprite, -drawStaticW * 0.5, -rapperH, drawStaticW, rapperH);
 ctx.restore();
 }
-// 5. Микрофон перед рэпером
 var micOldH = rapperH * 0.66;
 var micNewH = rapperH * 0.72;
 var micX = rapperX + rapperH * 0.28;
@@ -1342,8 +1328,8 @@ micOldH,
 micNewH,
 w * 0.26
 );
-// 6. Плотный поток вылетающих зелёных купюр (bill.png)
-var activeBillImg = processedSprites.bill || fallbackBillSprite;
+// Плотный поток зелёных купюр (bill.png или встроенный векторный спрайт)
+var activeBillImg = processedSprites.bill || rawImages.bill || fallbackBillSprite;
 var billAspect = activeBillImg.width / activeBillImg.height;
 for (var bi = 0; bi < flyingBills.length; bi++) {
 var bill = flyingBills[bi];
@@ -1359,7 +1345,6 @@ bill.flutterPhase += bill.flutterSpeed * dt;
 bill.x += bill.vx + Math.sin(bill.flutterPhase) * 1.1;
 bill.y += bill.vy;
 bill.rot += bill.vrot;
-// Мягкое затухание в последние 0.35 сек полёта
 var remaining = bill.maxLife - bill.life;
 bill.alpha = remaining < 0.35 ? Math.max(0, remaining / 0.35) : 1.0;
 var bH = 26 * bill.scale;
@@ -1371,7 +1356,6 @@ ctx.rotate(bill.rot);
 ctx.drawImage(activeBillImg, -bW * 0.5, -bH * 0.5, bW, bH);
 ctx.restore();
 }
-// 7. Вылетающий текст дохода
 for (var fi = floatingTexts.length - 1; fi >= 0; fi--) {
 var ft = floatingTexts[fi];
 ft.y += ft.vy;
