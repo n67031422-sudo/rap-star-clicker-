@@ -3,45 +3,19 @@
 
   var SAVE_KEY = "rapStarDOMV7";
 
-  var ASSET_CANDIDATES = {
-    bgStreet: new Array(
-      "bg-street.png", "bg-street.webp", "bg-street.jpg",
-      "assets/bg-street.png", "images/bg-street.png", "BG-STREET.png"
-    ),
-    rapperStatic: new Array(
-      "rapper-new.png", "rapper-new.webp", "rapper.png",
-      "assets/rapper-new.png", "images/rapper-new.png", "RAPPER-NEW.png"
-    ),
-    micOld: new Array(
-      "mic-old.png", "mic-old.webp", "mic-old.jpg", "mic_old.png",
-      "assets/mic-old.png", "images/mic-old.png", "MIC-OLD.png"
-    ),
-    micNew: new Array(
-      "mic-new.png", "mic-new.webp", "mic-new.jpg", "mic_new.png",
-      "assets/mic-new.png", "images/mic-new.png", "MIC-NEW.png"
-    ),
-    houseOld: new Array(
-      "house-old.png", "house-old.webp", "house-old.jpg", "house_old.png",
-      "assets/house-old.png", "images/house-old.png", "HOUSE-OLD.png"
-    ),
-    houseNew: new Array(
-      "house-new.png", "house-new.webp", "house-new.jpg", "house_new.png",
-      "assets/house-new.png", "images/house-new.png", "HOUSE-NEW.png"
-    ),
-    carOld: new Array(
-      "car-old.png", "car-old.webp", "car-old.jpg", "car_old.png",
-      "assets/car-old.png", "images/car-old.png", "CAR-OLD.png"
-    ),
-    carNew: new Array(
-      "car-new.png", "car-new.webp", "car-new.jpg", "car_new.png",
-      "assets/car-new.png", "images/car-new.png", "CAR-NEW.png"
-    )
+  var ASSET_PATHS = {
+    bgStreet: "bg-street.png",
+    rapperStatic: "rapper-new.png",
+    micOld: "mic-old.png",
+    micNew: "mic-new.png",
+    houseOld: "house-old.png",
+    houseNew: "house-new.png",
+    carOld: "car-old.png",
+    carNew: "car-new.png",
+    bill: "bill.png"
   };
 
-  var VIDEO_CANDIDATES = new Array(
-    "rapper-anim.mp4", "rapper-anim.webm",
-    "assets/rapper-anim.mp4", "images/rapper-anim.mp4", "RAPPER-ANIM.mp4"
-  );
+  var VIDEO_PATH = "rapper-anim.mp4";
 
   var rawImages = {};
   var processedSprites = {};
@@ -178,7 +152,71 @@
     return Math.floor(base * Math.pow(mult, key === "girl" ? lvl : lvl - 1));
   }
 
-  function removeWhiteBackground(img, cropBottomRightWatermark, featherEdges) {
+  // Запасной векторный спрайт купюры (точная копия твоей картинки на случай, если bill.png ещё не загружен)
+  function createFallbackBillCanvas() {
+    var c = document.createElement("canvas");
+    c.width = 160;
+    c.height = 96;
+    var g = c.getContext("2d");
+
+    g.save();
+    g.translate(80, 48);
+
+    function traceWaveBill(w, h) {
+      var hw = w * 0.5;
+      var hh = h * 0.5;
+      g.beginPath();
+      g.moveTo(-hw, -hh - 4);
+      g.bezierCurveTo(-hw * 0.3, -hh + 6, hw * 0.3, -hh - 6, hw, -hh + 2);
+      g.lineTo(hw, hh + 2);
+      g.bezierCurveTo(hw * 0.3, hh - 6, -hw * 0.3, hh + 6, -hw, hh - 4);
+      g.closePath();
+    }
+
+    // Светло-зелёная внешняя окантовка
+    traceWaveBill(148, 82);
+    g.fillStyle = "#b9f68c";
+    g.fill();
+
+    // Чёрный контур
+    traceWaveBill(134, 70);
+    g.fillStyle = "#111612";
+    g.fill();
+
+    // Основное зелёное тело купюры
+    traceWaveBill(120, 58);
+    g.fillStyle = "#69d836";
+    g.fill();
+
+    // Тёмно-зелёные угловые вырезы и кружки
+    g.fillStyle = "#3ca81e";
+    g.beginPath();
+    g.arc(-44, -16, 7, 0, Math.PI * 2);
+    g.arc(44, -16, 7, 0, Math.PI * 2);
+    g.arc(-44, 16, 7, 0, Math.PI * 2);
+    g.arc(44, 16, 7, 0, Math.PI * 2);
+    g.fill();
+
+    // Центральный круг
+    g.fillStyle = "#48bd25";
+    g.beginPath();
+    g.arc(0, 0, 23, 0, Math.PI * 2);
+    g.fill();
+
+    // Белый знак доллара
+    g.fillStyle = "#ffffff";
+    g.font = "900 34px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("$", 0, 2);
+
+    g.restore();
+    return c;
+  }
+
+  var fallbackBillSprite = createFallbackBillCanvas();
+
+  function processSpriteImage(img, cropBottomRightWatermark, featherEdges) {
     var w = img.naturalWidth || img.width;
     var h = img.naturalHeight || img.height;
     if (!w || !h) return null;
@@ -189,7 +227,12 @@
     var cx = c.getContext("2d");
     cx.drawImage(img, 0, 0, w, h);
 
-    var imgData = cx.getImageData(0, 0, w, h);
+    var imgData;
+    try {
+      imgData = cx.getImageData(0, 0, w, h);
+    } catch (e) {
+      return img;
+    }
     var data = imgData.data;
 
     if (cropBottomRightWatermark) {
@@ -206,27 +249,61 @@
       }
     }
 
+    var corners = new Array(
+      0,
+      (w - 1) * 4,
+      ((h - 1) * w) * 4,
+      ((h - 1) * w + (w - 1)) * 4
+    );
+
+    var bgR = 255;
+    var bgG = 255;
+    var bgB = 255;
+    var opaqueCornerCount = 0;
+    var sumR = 0;
+    var sumG = 0;
+    var sumB = 0;
+
+    for (var ci = 0; ci < corners.length; ci++) {
+      var cIdx = corners[ci];
+      if (data[cIdx + 3] > 200) {
+        sumR += data[cIdx];
+        sumG += data[cIdx + 1];
+        sumB += data[cIdx + 2];
+        opaqueCornerCount++;
+      }
+    }
+
+    if (opaqueCornerCount > 0) {
+      bgR = Math.round(sumR / opaqueCornerCount);
+      bgG = Math.round(sumG / opaqueCornerCount);
+      bgB = Math.round(sumB / opaqueCornerCount);
+    }
+
     var visited = new Uint8Array(w * h);
     var stack = new Int32Array(w * h);
     var top = 0;
 
-    function isNearWhite(pos) {
+    function isBackgroundPixel(pos) {
       var i = pos * 4;
-      if (data[i + 3] < 20) return true;
+      if (data[i + 3] < 25) return true;
+      if (opaqueCornerCount === 0) return false;
       var r = data[i];
       var g = data[i + 1];
       var b = data[i + 2];
-      return r > 226 && g > 226 && b > 226 && Math.abs(r - g) < 20 && Math.abs(g - b) < 20;
+      var diffCorner = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+      var isWhite = r > 220 && g > 220 && b > 220 && Math.abs(r - g) < 25 && Math.abs(g - b) < 25;
+      return diffCorner < 58 || isWhite;
     }
 
     for (var bx = 0; bx < w; bx++) {
       var pTop = bx;
       var pBot = (h - 1) * w + bx;
-      if (!visited[pTop] && isNearWhite(pTop)) {
+      if (!visited[pTop] && isBackgroundPixel(pTop)) {
         visited[pTop] = 1;
         stack[top++] = pTop;
       }
-      if (!visited[pBot] && isNearWhite(pBot)) {
+      if (!visited[pBot] && isBackgroundPixel(pBot)) {
         visited[pBot] = 1;
         stack[top++] = pBot;
       }
@@ -235,11 +312,11 @@
     for (var by = 0; by < h; by++) {
       var pLeft = by * w;
       var pRight = by * w + (w - 1);
-      if (!visited[pLeft] && isNearWhite(pLeft)) {
+      if (!visited[pLeft] && isBackgroundPixel(pLeft)) {
         visited[pLeft] = 1;
         stack[top++] = pLeft;
       }
-      if (!visited[pRight] && isNearWhite(pRight)) {
+      if (!visited[pRight] && isBackgroundPixel(pRight)) {
         visited[pRight] = 1;
         stack[top++] = pRight;
       }
@@ -254,28 +331,28 @@
 
       if (cxPos > 0) {
         var nL = curr - 1;
-        if (!visited[nL] && isNearWhite(nL)) {
+        if (!visited[nL] && isBackgroundPixel(nL)) {
           visited[nL] = 1;
           stack[top++] = nL;
         }
       }
       if (cxPos < w - 1) {
         var nR = curr + 1;
-        if (!visited[nR] && isNearWhite(nR)) {
+        if (!visited[nR] && isBackgroundPixel(nR)) {
           visited[nR] = 1;
           stack[top++] = nR;
         }
       }
       if (cyPos > 0) {
         var nU = curr - w;
-        if (!visited[nU] && isNearWhite(nU)) {
+        if (!visited[nU] && isBackgroundPixel(nU)) {
           visited[nU] = 1;
           stack[top++] = nU;
         }
       }
       if (cyPos < h - 1) {
         var nD = curr + w;
-        if (!visited[nD] && isNearWhite(nD)) {
+        if (!visited[nD] && isBackgroundPixel(nD)) {
           visited[nD] = 1;
           stack[top++] = nD;
         }
@@ -287,49 +364,67 @@
         for (var fx = 1; fx < w - 1; fx++) {
           var fPos = fy * w + fx;
           var fIdx = fPos * 4;
-          if (data[fIdx + 3] > 0) {
-            var transparentNeighbors = 0;
-            if (data[(fPos - 1) * 4 + 3] === 0) transparentNeighbors++;
-            if (data[(fPos + 1) * 4 + 3] === 0) transparentNeighbors++;
-            if (data[(fPos - w) * 4 + 3] === 0) transparentNeighbors++;
-            if (data[(fPos + w) * 4 + 3] === 0) transparentNeighbors++;
-            if (transparentNeighbors > 0) {
-              var lum = (data[fIdx] + data[fIdx + 1] + data[fIdx + 2]) / 3;
-              if (lum > 195) {
-                data[fIdx + 3] = Math.max(0, data[fIdx + 3] - transparentNeighbors * 55);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    cx.putImageData(imgData, 0, 0);
-    return c;
-  }
-
-  function getProcessedVideoFrame() {
-    if (!rapperVideo || !rapperVideoReady || rapperVideo.readyState < 2) return null;
-
-    var vw = rapperVideo.videoWidth;
-    var vh = rapperVideo.videoHeight;
-    if (!vw || !vh) return null;
-
-    var scale = Math.min(1, 360 / vh);
-    var w = Math.floor(vw * scale);
-    var h = Math.floor(vh * scale);
-
-    if (videoWorkCanvas.width !== w || videoWorkCanvas.height !== h) {
-      videoWorkCanvas.width = w;
-      videoWorkCanvas.height = h;
-    }
-
-    videoWorkCtx.clearRect(0, 0, w, h);
-    videoWorkCtx.drawImage(rapperVideo, 0, 0, w, h);
-
-    try {
-      var imgData = videoWorkCtx.getImageData(0, 0, w, h);
-      var data = imgData.data;
+if (data[fIdx + 3] > 0) {
+var transparentNeighbors = 0;
+if (data[(fPos - 1) * 4 + 3] === 0) transparentNeighbors++;
+if (data[(fPos + 1) * 4 + 3] === 0) transparentNeighbors++;
+if (data[(fPos - w) * 4 + 3] === 0) transparentNeighbors++;
+if (data[(fPos + w) * 4 + 3] === 0) transparentNeighbors++;
+if (transparentNeighbors > 0) {
+var edgeDiff = Math.abs(data[fIdx] - bgR) + Math.abs(data[fIdx + 1] - bgG) + Math.abs(data[fIdx + 2] - bgB);
+if (edgeDiff < 95) {
+data[fIdx + 3] = Math.max(0, data[fIdx + 3] - transparentNeighbors * 55);
+}
+}
+}
+}
+}
+}
+cx.putImageData(imgData, 0, 0);
+var minX = w;
+var minY = h;
+var maxX = 0;
+var maxY = 0;
+var hasOpaque = false;
+for (var ty = 0; ty < h; ty++) {
+for (var tx = 0; tx < w; tx++) {
+var alpha = data[(ty * w + tx) * 4 + 3];
+if (alpha > 25) {
+hasOpaque = true;
+if (tx < minX) minX = tx;
+if (tx > maxX) maxX = tx;
+if (ty < minY) minY = ty;
+if (ty > maxY) maxY = ty;
+}
+}
+}
+if (!hasOpaque) return img;
+var trimW = Math.max(1, maxX - minX + 1);
+var trimH = Math.max(1, maxY - minY + 1);
+var trimmed = document.createElement("canvas");
+trimmed.width = trimW;
+trimmed.height = trimH;
+var tCtx = trimmed.getContext("2d");
+tCtx.drawImage(c, minX, minY, trimW, trimH, 0, 0, trimW, trimH);
+return trimmed;
+}
+function getProcessedVideoFrame() {
+if (!rapperVideo || !rapperVideoReady || rapperVideo.readyState < 2) return null;
+var vw = rapperVideo.videoWidth;
+var vh = rapperVideo.videoHeight;
+if (!vw || !vh) return null;
+var scale = Math.min(1, 360 / vh);
+var w = Math.floor(vw * scale);
+var h = Math.floor(vh * scale);
+if (videoWorkCanvas.width !== w || videoWorkCanvas.height !== h) {
+videoWorkCanvas.width = w;
+videoWorkCanvas.height = h;
+}
+videoWorkCtx.clearRect(0, 0, w, h);
+videoWorkCtx.drawImage(rapperVideo, 0, 0, w, h);
+try {
+var imgData = videoWorkCtx.getImageData(0, 0, w, h);
+var data = imgData.data;
 var wmX = Math.floor(w * 0.72);
 var wmY = Math.floor(h * 0.88);
 for (var y = wmY; y < h; y++) {
@@ -350,7 +445,7 @@ if (data[i + 3] < 20) return true;
 var r = data[i];
 var g = data[i + 1];
 var b = data[i + 2];
-return r > 222 && g > 222 && b > 222 && Math.abs(r - g) < 22 && Math.abs(g - b) < 22;
+return r > 220 && g > 220 && b > 220 && Math.abs(r - g) < 24 && Math.abs(g - b) < 24;
 }
 for (var bx = 0; bx < w; bx++) {
 var pTop = bx;
@@ -410,29 +505,35 @@ stack[top++] = nD;
 }
 }
 }
+for (var py = Math.floor(h * 0.25); py < Math.floor(h * 0.85); py++) {
+for (var px = 4; px < w - 4; px++) {
+var pIdx = (py * w + px) * 4;
+if (data[pIdx + 3] > 0) {
+var pr = data[pIdx];
+var pg = data[pIdx + 1];
+var pb = data[pIdx + 2];
+if (pr > 240 && pg > 240 && pb > 240) {
+var inChestLogo = px > w * 0.36 && px < w * 0.64 && py > h * 0.28 && py < h * 0.48;
+if (!inChestLogo) {
+data[pIdx + 3] = 0;
+}
+}
+}
+}
+}
 videoWorkCtx.putImageData(imgData, 0, 0);
 return videoWorkCanvas;
 } catch (err) {
 return null;
 }
 }
-function loadAssetWithFallback(key, candidates, onReady) {
-var idx = 0;
-function tryNext() {
-if (idx >= candidates.length) return;
+function loadSingleImage(key, src, onReady) {
 var img = new Image();
-img.crossOrigin = "anonymous";
 img.onload = function () {
 rawImages[key] = img;
 if (onReady) onReady(img);
 };
-img.onerror = function () {
-idx++;
-tryNext();
-};
-img.src = candidates[idx];
-}
-tryNext();
+img.src = src;
 }
 function initRapperVideo() {
 var vid = document.createElement("video");
@@ -442,13 +543,7 @@ vid.playsInline = true;
 vid.setAttribute("playsinline", "true");
 vid.setAttribute("muted", "true");
 vid.preload = "auto";
-vid.crossOrigin = "anonymous";
-var idx = 0;
-function tryVideoSource() {
-if (idx >= VIDEO_CANDIDATES.length) return;
-vid.src = VIDEO_CANDIDATES[idx];
-vid.load();
-}
+vid.src = VIDEO_PATH;
 vid.addEventListener("loadeddata", function () {
 rapperVideo = vid;
 rapperVideoReady = true;
@@ -457,11 +552,7 @@ if (playPromise && typeof playPromise.catch === "function") {
 playPromise.catch(function () {});
 }
 });
-vid.addEventListener("error", function () {
-idx++;
-tryVideoSource();
-});
-tryVideoSource();
+vid.load();
 }
 function ensureVideoPlaying() {
 if (rapperVideo && rapperVideoReady && rapperVideo.paused) {
@@ -473,147 +564,33 @@ p.catch(function () {});
 }
 function preloadAllAssets() {
 initRapperVideo();
-loadAssetWithFallback("bgStreet", ASSET_CANDIDATES.bgStreet);
-loadAssetWithFallback("rapperStatic", ASSET_CANDIDATES.rapperStatic, function (img) {
-processedSprites.rapperStatic = removeWhiteBackground(img, true, true);
+loadSingleImage("bgStreet", ASSET_PATHS.bgStreet);
+loadSingleImage("rapperStatic", ASSET_PATHS.rapperStatic, function (img) {
+processedSprites.rapperStatic = processSpriteImage(img, true, true);
 });
-loadAssetWithFallback("micOld", ASSET_CANDIDATES.micOld, function (img) {
-processedSprites.micOld = removeWhiteBackground(img, false, true);
+loadSingleImage("micOld", ASSET_PATHS.micOld, function (img) {
+processedSprites.micOld = processSpriteImage(img, false, true);
 });
-loadAssetWithFallback("micNew", ASSET_CANDIDATES.micNew, function (img) {
-processedSprites.micNew = removeWhiteBackground(img, false, true);
+loadSingleImage("micNew", ASSET_PATHS.micNew, function (img) {
+processedSprites.micNew = processSpriteImage(img, false, true);
 });
-loadAssetWithFallback("houseOld", ASSET_CANDIDATES.houseOld, function (img) {
-processedSprites.houseOld = removeWhiteBackground(img, false, true);
+loadSingleImage("houseOld", ASSET_PATHS.houseOld, function (img) {
+processedSprites.houseOld = processSpriteImage(img, false, true);
 });
-loadAssetWithFallback("houseNew", ASSET_CANDIDATES.houseNew, function (img) {
-processedSprites.houseNew = removeWhiteBackground(img, false, true);
+loadSingleImage("houseNew", ASSET_PATHS.houseNew, function (img) {
+processedSprites.houseNew = processSpriteImage(img, false, true);
 });
-loadAssetWithFallback("carOld", ASSET_CANDIDATES.carOld, function (img) {
-processedSprites.carOld = removeWhiteBackground(img, false, true);
+loadSingleImage("carOld", ASSET_PATHS.carOld, function (img) {
+processedSprites.carOld = processSpriteImage(img, false, true);
 });
-loadAssetWithFallback("carNew", ASSET_CANDIDATES.carNew, function (img) {
-processedSprites.carNew = removeWhiteBackground(img, false, true);
+loadSingleImage("carNew", ASSET_PATHS.carNew, function (img) {
+processedSprites.carNew = processSpriteImage(img, false, true);
+});
+loadSingleImage("bill", ASSET_PATHS.bill, function (img) {
+processedSprites.bill = processSpriteImage(img, false, true);
 });
 }
-function drawFallbackMicOld(ctx, x, y, h) {
-ctx.save();
-ctx.translate(x, y);
-var scale = h / 190;
-ctx.scale(scale, scale);
-ctx.fillStyle = "rgba(0,0,0,0.4)";
-ctx.beginPath();
-ctx.ellipse(0, 2, 32, 8, 0, 0, Math.PI * 2);
-ctx.fill();
-var baseGrad = ctx.createLinearGradient(-28, -8, 28, 4);
-baseGrad.addColorStop(0, "#191d24");
-baseGrad.addColorStop(0.5, "#3d4452");
-baseGrad.addColorStop(1, "#14171d");
-ctx.fillStyle = baseGrad;
-ctx.beginPath();
-ctx.ellipse(0, 0, 28, 7, 0, 0, Math.PI * 2);
-ctx.fill();
-var poleGrad = ctx.createLinearGradient(-3, 0, 3, 0);
-poleGrad.addColorStop(0, "#2b303a");
-poleGrad.addColorStop(0.5, "#8b95a6");
-poleGrad.addColorStop(1, "#22262e");
-ctx.fillStyle = poleGrad;
-ctx.fillRect(-3, -142, 6, 142);
-ctx.fillStyle = "#14171c";
-ctx.fillRect(-6, -85, 12, 10);
-ctx.fillStyle = "#181c22";
-ctx.fillRect(-7, -150, 14, 15);
-ctx.save();
-ctx.translate(0, -152);
-ctx.rotate(-0.38);
-var bodyGrad = ctx.createLinearGradient(-6, 0, 6, 0);
-bodyGrad.addColorStop(0, "#1c2026");
-bodyGrad.addColorStop(0.5, "#4c5463");
-bodyGrad.addColorStop(1, "#15181d");
-ctx.fillStyle = bodyGrad;
-ctx.beginPath();
-ctx.roundRect(-6, -20, 12, 26, 4);
-ctx.fill();
-var headGrad = ctx.createRadialGradient(-3, -27, 2, 0, -25, 13);
-headGrad.addColorStop(0, "#d0d7e3");
-headGrad.addColorStop(0.6, "#7b8494");
-headGrad.addColorStop(1, "#3b414d");
-ctx.fillStyle = headGrad;
-ctx.beginPath();
-ctx.arc(0, -25, 12, 0, Math.PI * 2);
-ctx.fill();
-ctx.strokeStyle = "#1c2026";
-ctx.lineWidth = 2.5;
-ctx.beginPath();
-ctx.moveTo(-12, -25);
-ctx.lineTo(12, -25);
-ctx.stroke();
-ctx.restore();
-ctx.restore();
-}
-function drawFallbackCarOld(ctx, x, y, w, h) {
-ctx.save();
-ctx.translate(x, y);
-ctx.fillStyle = "rgba(0,0,0,0.45)";
-ctx.beginPath();
-ctx.ellipse(0, 2, w * 0.46, h * 0.13, 0, 0, Math.PI * 2);
-ctx.fill();
-var bodyGrad = ctx.createLinearGradient(0, -h * 0.52, 0, -h * 0.12);
-bodyGrad.addColorStop(0, "#8c735b");
-bodyGrad.addColorStop(0.55, "#6e5844");
-bodyGrad.addColorStop(1, "#4a3b2d");
-ctx.fillStyle = bodyGrad;
-ctx.beginPath();
-ctx.roundRect(-w * 0.45, -h * 0.5, w * 0.9, h * 0.36, 12);
-ctx.fill();
-ctx.fillStyle = "rgba(110, 48, 22, 0.55)";
-ctx.beginPath();
-ctx.ellipse(-w * 0.15, -h * 0.25, w * 0.08, h * 0.05, 0.2, 0, Math.PI * 2);
-ctx.ellipse(w * 0.22, -h * 0.22, w * 0.07, h * 0.04, -0.3, 0, Math.PI * 2);
-ctx.fill();
-var roofGrad = ctx.createLinearGradient(0, -h * 0.82, 0, -h * 0.48);
-roofGrad.addColorStop(0, "#7d6650");
-roofGrad.addColorStop(1, "#5c4938");
-ctx.fillStyle = roofGrad;
-ctx.beginPath();
-ctx.roundRect(-w * 0.28, -h * 0.8, w * 0.54, h * 0.34, 14);
-ctx.fill();
-var glassGrad = ctx.createLinearGradient(0, -h * 0.76, 0, -h * 0.52);
-glassGrad.addColorStop(0, "#9ab6cc");
-glassGrad.addColorStop(1, "#52697a");
-ctx.fillStyle = glassGrad;
-ctx.beginPath();
-ctx.roundRect(-w * 0.23, -h * 0.74, w * 0.2, h * 0.22, 5);
-ctx.roundRect(w * 0.01, -h * 0.74, w * 0.2, h * 0.22, 5);
-ctx.fill();
-ctx.fillStyle = "#9da3ad";
-ctx.fillRect(-w * 0.47, -h * 0.24, w * 0.06, h * 0.09);
-ctx.fillRect(w * 0.41, -h * 0.24, w * 0.06, h * 0.09);
-ctx.fillStyle = "#ffe082";
-ctx.beginPath();
-ctx.arc(-w * 0.44, -h * 0.36, h * 0.05, 0, Math.PI * 2);
-ctx.fill();
-var wheelPositions = new Array(-w * 0.28, w * 0.28);
-for (var wi = 0; wi < wheelPositions.length; wi++) {
-var wx = wheelPositions[wi];
-var wy = -h * 0.14;
-var wr = h * 0.17;
-ctx.fillStyle = "#181a1f";
-ctx.beginPath();
-ctx.arc(wx, wy, wr, 0, Math.PI * 2);
-ctx.fill();
-ctx.fillStyle = "#7a808a";
-ctx.beginPath();
-ctx.arc(wx, wy, wr * 0.52, 0, Math.PI * 2);
-ctx.fill();
-ctx.fillStyle = "#2b2f38";
-ctx.beginPath();
-ctx.arc(wx, wy, wr * 0.2, 0, Math.PI * 2);
-ctx.fill();
-}
-ctx.restore();
-}
-// Надёжный Web Audio хип-хоп бит с разблокировкой на iOS/мобильных браузерах
+// Встроенный хип-хоп бит
 var audioCtx = null;
 var beatTimer = null;
 var beatStep = 0;
@@ -630,7 +607,6 @@ if (audioCtx) {
 if (audioCtx.state === "suspended") {
 audioCtx.resume().catch(function () {});
 }
-// Короткий неслышимый импульс для разблокировки звука на iPhone
 try {
 var silentBuf = audioCtx.createBuffer(1, 1, 22050);
 var src = audioCtx.createBufferSource();
@@ -652,7 +628,6 @@ return;
 }
 var now = audioCtx.currentTime;
 var step = beatStep % 16;
-// Kick
 if (step === 0 || step === 3 || step === 7 || step === 10) {
 var osc = audioCtx.createOscillator();
 var gain = audioCtx.createGain();
@@ -667,7 +642,6 @@ osc.start(now);
 osc.stop(now + 0.19);
 beatPulse = 1.0;
 }
-// Snare
 if (step === 4 || step === 12) {
 var bufferSize = audioCtx.sampleRate * 0.12;
 var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
@@ -689,7 +663,6 @@ sGain.connect(audioCtx.destination);
 noise.start(now);
 beatPulse = Math.max(beatPulse, 0.75);
 }
-// Hi-hat
 if (step % 2 === 0 || (state.upgrades.beat >= 3 && step % 2 === 1)) {
 var hSize = audioCtx.sampleRate * 0.04;
 var hBuf = audioCtx.createBuffer(1, hSize, audioCtx.sampleRate);
@@ -710,7 +683,6 @@ hFilter.connect(hGain);
 hGain.connect(audioCtx.destination);
 hat.start(now);
 }
-// 808 Bass
 if (step === 0 || step === 6 || step === 8 || step === 14) {
 var notes = new Array(55, 55, 65.41, 49);
 var freq = notes[Math.floor(step / 4) % notes.length];
@@ -727,7 +699,6 @@ bOsc.stop(now + 0.25);
 }
 beatStep++;
 }
-// Находим или создаём canvas сцены
 var canvas = document.querySelector("canvas");
 if (!canvas) {
 canvas = document.createElement("canvas");
@@ -802,7 +773,6 @@ renderShopItems();
 }
 }
 }
-// Панель управления справа сверху: кнопка звука + сброс на 1-й уровень
 var topRightControls = document.createElement("div");
 topRightControls.style.position = "fixed";
 topRightControls.style.top = "68px";
@@ -849,7 +819,6 @@ e.stopPropagation();
 resetProgress();
 });
 topRightControls.appendChild(resetBtn);
-// Всплывающее окно магазина
 var shopOverlay = document.createElement("div");
 shopOverlay.style.position = "fixed";
 shopOverlay.style.left = "12px";
@@ -1051,6 +1020,7 @@ hudRefs.questProgressEl.textContent = state.upgrades.mic >= targetMic
 : state.upgrades.mic + "/" + targetMic;
 }
 }
+// Плотный денежный фонтан из купюр (как на референсе)
 var floatingTexts = new Array();
 var flyingBills = new Array();
 var tapBounce = 0;
@@ -1058,7 +1028,36 @@ var isPointerDown = false;
 var holdX = window.innerWidth * 0.5;
 var holdY = window.innerHeight * 0.5;
 var holdTimer = 0;
-function triggerIncomeTap(clientX, clientY) {
+function spawnDenseBillCluster(originX, originY, count) {
+// Ограничиваем максимум купюр на экране для плавных 60 FPS на телефоне
+if (flyingBills.length > 150) {
+flyingBills.splice(0, flyingBills.length - 150);
+}
+for (var i = 0; i < count; i++) {
+// Плотный спавн в компактном облаке вокруг точки тапа/персонажа
+var spreadX = (Math.random() - 0.5) * 95;
+var spreadY = (Math.random() - 0.5) * 55;
+var angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.45;
+var speed = 2.2 + Math.random() * 4.8;
+flyingBills.push({
+x: originX + spreadX,
+y: originY + spreadY,
+vx: Math.cos(angle) * speed * 1.35,
+vy: Math.sin(angle) * speed - 1.2,
+gravity: 0.14 + Math.random() * 0.08,
+drag: 0.985,
+flutterPhase: Math.random() * Math.PI * 2,
+flutterSpeed: 5 + Math.random() * 5,
+rot: (Math.random() - 0.5) * 1.6,
+vrot: (Math.random() - 0.5) * 0.14,
+scale: 0.78 + Math.random() * 0.34,
+alpha: 1.0,
+life: 0,
+maxLife: 1.4 + Math.random() * 0.65
+});
+}
+}
+function triggerIncomeTap(clientX, clientY, isHoldTick) {
 unlockAndStartAudio();
 ensureVideoPlaying();
 var isCrit = Math.random() < 0.14;
@@ -1070,25 +1069,16 @@ state.fans += 1;
 }
 tapBounce = 1.0;
 floatingTexts.push({
-x: clientX + (Math.random() * 44 - 22),
-y: clientY - 24,
-vy: -2.0,
+x: clientX + (Math.random() * 50 - 25),
+y: clientY - 30,
+vy: -2.1,
 alpha: 1.0,
 text: (isCrit ? "CRIT! +$" : "+$") + formatNumber(gain),
 crit: isCrit
 });
-var billCount = isCrit ? 4 : 2;
-for (var i = 0; i < billCount; i++) {
-flyingBills.push({
-x: clientX,
-y: clientY,
-vx: (Math.random() - 0.5) * 6,
-vy: -3.2 - Math.random() * 3.8,
-rot: Math.random() * Math.PI * 2,
-vrot: (Math.random() - 0.5) * 0.22,
-alpha: 1.0
-});
-}
+// Плотная пачка купюр при каждом тапе и при удержании
+var billCount = isHoldTick ? (isCrit ? 10 : 6) : (isCrit ? 14 : 9);
+spawnDenseBillCluster(clientX, clientY - 15, billCount);
 updateHUD();
 if (state.menuOpen) {
 renderShopItems();
@@ -1111,7 +1101,7 @@ isPointerDown = true;
 holdX = e.clientX;
 holdY = e.clientY;
 holdTimer = 0;
-triggerIncomeTap(holdX, holdY);
+triggerIncomeTap(holdX, holdY, false);
 }, true);
 document.addEventListener("touchstart", function (e) {
 unlockAndStartAudio();
@@ -1140,51 +1130,56 @@ canvas.height = Math.floor(window.innerHeight * dpr);
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 window.addEventListener("resize", resizeCanvas);
-function drawMorphableSprite(oldSprite, newSprite, fallbackFn, isUpgraded, morphState, x, y, targetW, targetH) {
+function drawProportionalSprite(sprite, x, y, targetH, maxW) {
+if (!sprite || !sprite.width || !sprite.height) return;
+var aspect = sprite.width / sprite.height;
+var drawH = targetH;
+var drawW = drawH * aspect;
+if (maxW && drawW > maxW) {
+drawW = maxW;
+drawH = drawW / aspect;
+}
+ctx.drawImage(sprite, x - drawW * 0.5, y - drawH, drawW, drawH);
+}
+function drawMorphableProportional(oldSprite, newSprite, isUpgraded, morphState, x, y, oldH, newH, maxW) {
 var progress = isUpgraded ? (morphState.active ? morphState.progress : 1) : 0;
 if (progress <= 0.01) {
 if (oldSprite) {
-ctx.drawImage(oldSprite, x - targetW * 0.5, y - targetH, targetW, targetH);
-} else if (fallbackFn) {
-fallbackFn(ctx, x, y, targetW, targetH);
+drawProportionalSprite(oldSprite, x, y, oldH, maxW);
 }
 return;
 }
 if (progress >= 0.99) {
 if (newSprite) {
-ctx.drawImage(newSprite, x - targetW * 0.5, y - targetH, targetW, targetH);
+drawProportionalSprite(newSprite, x, y, newH, maxW);
 } else if (oldSprite) {
-ctx.drawImage(oldSprite, x - targetW * 0.5, y - targetH, targetW, targetH);
-} else if (fallbackFn) {
-fallbackFn(ctx, x, y, targetW, targetH);
+drawProportionalSprite(oldSprite, x, y, oldH, maxW);
 }
 return;
 }
 ctx.save();
 ctx.globalAlpha = 1 - progress;
 if (oldSprite) {
-ctx.drawImage(oldSprite, x - targetW * 0.5, y - targetH, targetW, targetH);
-} else if (fallbackFn) {
-fallbackFn(ctx, x, y, targetW, targetH);
+drawProportionalSprite(oldSprite, x, y, oldH, maxW);
 }
 ctx.restore();
 ctx.save();
-var popScale = 1 + Math.sin(progress * Math.PI) * 0.12;
+var popScale = 1 + Math.sin(progress * Math.PI) * 0.1;
 ctx.globalAlpha = progress;
 ctx.translate(x, y);
 ctx.scale(popScale, popScale);
 if (newSprite) {
-ctx.drawImage(newSprite, -targetW * 0.5, -targetH, targetW, targetH);
+drawProportionalSprite(newSprite, 0, 0, newH, maxW);
 }
 ctx.restore();
 ctx.save();
 ctx.globalAlpha = Math.sin(progress * Math.PI) * 0.65;
-var grad = ctx.createRadialGradient(x, y - targetH * 0.5, 5, x, y - targetH * 0.5, targetW * 0.65);
+var grad = ctx.createRadialGradient(x, y - newH * 0.5, 5, x, y - newH * 0.5, newH * 0.75);
 grad.addColorStop(0, "rgba(255, 235, 120, 0.95)");
 grad.addColorStop(1, "rgba(255, 180, 0, 0)");
 ctx.fillStyle = grad;
 ctx.beginPath();
-ctx.arc(x, y - targetH * 0.5, targetW * 0.65, 0, Math.PI * 2);
+ctx.arc(x, y - newH * 0.5, newH * 0.75, 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
 }
@@ -1195,11 +1190,12 @@ var dt = Math.min(0.05, (now - lastTime) / 1000);
 lastTime = now;
 var w = window.innerWidth;
 var h = window.innerHeight;
+// Непрерывный плотный спавн купюр и денег при зажатии пальца
 if (isPointerDown) {
 holdTimer += dt;
-if (holdTimer >= 0.14) {
+if (holdTimer >= 0.11) {
 holdTimer = 0;
-triggerIncomeTap(holdX, holdY);
+triggerIncomeTap(holdX, holdY, true);
 }
 }
 passiveTimer += dt;
@@ -1236,6 +1232,7 @@ rapperVideo.playbackRate = Math.min(1.75, Math.max(0.85, targetRate));
 }
 }
 ctx.clearRect(0, 0, w, h);
+// 1. Фон улицы
 if (rawImages.bgStreet) {
 var bg = rawImages.bgStreet;
 var bgRatio = bg.width / bg.height;
@@ -1252,15 +1249,8 @@ drawW = h * bgRatio;
 offsetX = (w - drawW) * 0.5;
 }
 ctx.drawImage(bg, offsetX, offsetY, drawW, drawH);
-} else {
-var skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-skyGrad.addColorStop(0, "#232a3b");
-skyGrad.addColorStop(0.6, "#49546e");
-skyGrad.addColorStop(0.61, "#2c2f36");
-skyGrad.addColorStop(1, "#181a1f");
-ctx.fillStyle = skyGrad;
-ctx.fillRect(0, 0, w, h);
 }
+// Золотое свечение сцены при высоком хайпе
 if (state.energy > 65) {
 var hypeAlpha = ((state.energy - 65) / 35) * 0.28;
 ctx.save();
@@ -1271,46 +1261,48 @@ ctx.fillStyle = hypeGrad;
 ctx.fillRect(0, 0, w, h);
 ctx.restore();
 }
-var groundY = h * 0.72;
-var houseH = Math.min(h * 0.24, 185);
-var houseW = houseH * 1.25;
+var groundY = h * 0.73;
+// 2. Дом слева
+var houseOldH = Math.min(h * 0.22, 165);
+var houseNewH = Math.min(h * 0.28, 215);
 var houseX = w * 0.2;
-var houseY = groundY - h * 0.04;
-drawMorphableSprite(
-processedSprites.houseOld,
-processedSprites.houseNew,
-null,
+var houseY = groundY - h * 0.045;
+drawMorphableProportional(
+processedSprites.houseOld || rawImages.houseOld,
+processedSprites.houseNew || rawImages.houseNew,
 state.upgrades.house >= 2,
 state.morphs.house,
 houseX,
 houseY,
-houseW,
-houseH
+houseOldH,
+houseNewH,
+w * 0.48
 );
-var carH = Math.min(h * 0.16, 125);
-var carW = carH * 1.9;
-var carX = w * 0.77;
-var carY = groundY - h * 0.015;
-drawMorphableSprite(
-processedSprites.carOld,
-processedSprites.carNew,
-drawFallbackCarOld,
+// 3. Машина справа
+var carOldH = Math.min(h * 0.16, 125);
+var carNewH = Math.min(h * 0.17, 135);
+var carX = w * 0.76;
+var carY = groundY - h * 0.01;
+drawMorphableProportional(
+processedSprites.carOld || rawImages.carOld,
+processedSprites.carNew || rawImages.carNew,
 state.upgrades.car >= 2,
 state.morphs.car,
 carX,
 carY,
-carW,
-carH
+carOldH,
+carNewH,
+w * 0.52
 );
-var rapperH = Math.min(h * 0.36, 275);
-var rapperW = rapperH * 0.62;
+// 4. Анимированный рэпер в центре
+var rapperH = Math.min(h * 0.37, 285);
 var rapperX = w * 0.44;
 var bobY = Math.sin(now * 0.009) * 3 - tapBounce * 10 - beatPulse * 4;
 var rapperY = groundY + bobY;
 ctx.save();
 ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
 ctx.beginPath();
-ctx.ellipse(rapperX, groundY - 2, rapperW * 0.36, 10, 0, 0, Math.PI * 2);
+ctx.ellipse(rapperX, groundY - 2, rapperH * 0.22, 10, 0, 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
 var videoFrame = getProcessedVideoFrame();
@@ -1323,8 +1315,8 @@ var squash = 1 + tapBounce * 0.04;
 ctx.scale(squash, 1 / squash);
 ctx.drawImage(videoFrame, -drawRapperW * 0.5, -rapperH, drawRapperW, rapperH);
 ctx.restore();
-} else if (processedSprites.rapperStatic) {
-var sSprite = processedSprites.rapperStatic;
+} else if (processedSprites.rapperStatic || rawImages.rapperStatic) {
+var sSprite = processedSprites.rapperStatic || rawImages.rapperStatic;
 var sAspect = sSprite.width / sSprite.height;
 var drawStaticW = rapperH * sAspect;
 ctx.save();
@@ -1334,43 +1326,52 @@ ctx.rotate(tilt);
 ctx.drawImage(sSprite, -drawStaticW * 0.5, -rapperH, drawStaticW, rapperH);
 ctx.restore();
 }
-var micH = rapperH * 0.68;
-var micW = micH * 0.52;
-var micX = rapperX + rapperW * 0.44;
+// 5. Микрофон перед рэпером
+var micOldH = rapperH * 0.66;
+var micNewH = rapperH * 0.72;
+var micX = rapperX + rapperH * 0.28;
 var micY = groundY + 4;
-drawMorphableSprite(
-processedSprites.micOld,
-processedSprites.micNew,
-function (c, mx, my, mw, mh) {
-drawFallbackMicOld(c, mx, my, mh);
-},
+drawMorphableProportional(
+processedSprites.micOld || rawImages.micOld,
+processedSprites.micNew || rawImages.micNew,
 state.upgrades.mic >= 2,
 state.morphs.mic,
 micX,
 micY,
-micW,
-micH
+micOldH,
+micNewH,
+w * 0.26
 );
-for (var bi = flyingBills.length - 1; bi >= 0; bi--) {
+// 6. Плотный поток вылетающих зелёных купюр (bill.png)
+var activeBillImg = processedSprites.bill || fallbackBillSprite;
+var billAspect = activeBillImg.width / activeBillImg.height;
+for (var bi = 0; bi < flyingBills.length; bi++) {
 var bill = flyingBills[bi];
-bill.x += bill.vx;
-bill.y += bill.vy;
-bill.vy += 0.25;
-bill.rot += bill.vrot;
-bill.alpha -= dt * 1.1;
-if (bill.alpha <= 0) {
+bill.life += dt;
+if (bill.life >= bill.maxLife) {
 flyingBills.splice(bi, 1);
+bi--;
 continue;
 }
+bill.vx *= bill.drag;
+bill.vy += bill.gravity;
+bill.flutterPhase += bill.flutterSpeed * dt;
+bill.x += bill.vx + Math.sin(bill.flutterPhase) * 1.1;
+bill.y += bill.vy;
+bill.rot += bill.vrot;
+// Мягкое затухание в последние 0.35 сек полёта
+var remaining = bill.maxLife - bill.life;
+bill.alpha = remaining < 0.35 ? Math.max(0, remaining / 0.35) : 1.0;
+var bH = 26 * bill.scale;
+var bW = bH * billAspect;
 ctx.save();
 ctx.globalAlpha = bill.alpha;
 ctx.translate(bill.x, bill.y);
 ctx.rotate(bill.rot);
-ctx.font = "20px sans-serif";
-ctx.textAlign = "center";
-ctx.fillText("💵", 0, 0);
+ctx.drawImage(activeBillImg, -bW * 0.5, -bH * 0.5, bW, bH);
 ctx.restore();
 }
+// 7. Вылетающий текст дохода
 for (var fi = floatingTexts.length - 1; fi >= 0; fi--) {
 var ft = floatingTexts[fi];
 ft.y += ft.vy;
