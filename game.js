@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const SAVE_KEY = 'rapStarDOMV5';
+  const SAVE_KEY = 'rapStarDOMV6';
 
   // --- СОСТОЯНИЕ ИГРЫ ---
   const defaultState = {
@@ -14,8 +14,8 @@
     passiveIncome: 0,
     critChance: 0.15,
     critMult: 5,
-    chapterStep: 1,
-    chapterGoal: 10,
+    chapterStep: 0,
+    chapterGoal: 3,
     items: {
       mic: { id: 'mic', tab: 'music', name: 'СТУДИЙНЫЙ МИКРОФОН', icon: '🎙️', level: 0, baseCost: 30, tapBonus: 3, incomeBonus: 2, isUpgradeStage: true },
       speakers: { id: 'speakers', tab: 'music', name: 'МОНИТОРЫ', icon: '🔊', level: 0, baseCost: 90, tapBonus: 4, incomeBonus: 5 },
@@ -81,11 +81,11 @@
     return Math.floor(n).toString();
   }
 
-  // --- АВТО-УДАЛЕНИЕ БЕЛОГО ФОНА У КАРТИНОК ---
-  function loadCutoutImage(src, tolerance) {
+  // --- АВТО-УДАЛЕНИЕ БЕЛОГО ФОНА И ВОДЯНОГО ЗНАКА ---
+  function loadCutoutImage(src, tolerance, stripBottomRightWatermark) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const holder = { canvas: null, ready: false, raw: img };
+    const holder = { canvas: null, ready: false };
 
     img.onload = () => {
       try {
@@ -94,6 +94,11 @@
         off.height = img.naturalHeight;
         const octx = off.getContext('2d');
         octx.drawImage(img, 0, 0);
+
+        if (stripBottomRightWatermark) {
+          octx.clearRect(off.width * 0.72, off.height * 0.90, off.width * 0.28, off.height * 0.10);
+        }
+
         const imgData = octx.getImageData(0, 0, off.width, off.height);
         const d = imgData.data;
 
@@ -101,7 +106,6 @@
           const r = d[i];
           const g = d[i + 1];
           const b = d[i + 2];
-          // Если пиксель близкий к белому/светло-серому фону — делаем прозрачным
           if (r > tolerance && g > tolerance && b > tolerance) {
             const minCh = Math.min(r, g, b);
             const alpha = Math.max(0, 255 - (minCh - tolerance) * 14);
@@ -120,18 +124,18 @@
     return holder;
   }
 
-  // Загрузка всех 8 ассетов
+  // --- ЗАГРУЗКА КАРТИНОК ---
   const bgImg = new Image();
   bgImg.src = 'bg-street.png';
 
   const sprites = {
-    rapper: loadCutoutImage('rapper-new.png', 238),
-    micOld: loadCutoutImage('mic-old.png', 235),
-    micNew: loadCutoutImage('mic-new.png', 235),
-    houseOld: loadCutoutImage('house-old.png', 238),
-    houseNew: new Image(), // новый дом уже с фоном, будем вписывать мягко
-    carOld: new Image(),   // старая машина с фоном, впишем мягко
-    carNew: loadCutoutImage('car-new.png', 236)
+    rapper: loadCutoutImage('rapper-new.png', 238, true),
+    micOld: loadCutoutImage('mic-old.png', 235, false),
+    micNew: loadCutoutImage('mic-new.png', 235, false),
+    houseOld: loadCutoutImage('house-old.png', 238, false),
+    houseNew: new Image(),
+    carOld: new Image(),
+    carNew: loadCutoutImage('car-new.png', 236, false)
   };
   sprites.houseNew.src = 'house-new.png';
   sprites.carOld.src = 'car-old.png';
@@ -299,7 +303,7 @@
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.16, now);
+gain.gain.setValueAtTime(0.16, now);
 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
 osc.connect(gain);
 gain.connect(this.ctx.destination);
@@ -371,7 +375,6 @@ grad.addColorStop(1, 'rgba(255, 200, 0, ' + (0.25 + beatPulse * 0.2) + ')');
 ctx.fillStyle = grad;
 ctx.fillRect(0, 0, w, h);
 }
-// Полупрозрачный эквалайзер в небе на горизонте
 const barCount = this.eqBars.length;
 const barWidth = (w * 0.7) / barCount;
 const startX = w * 0.15;
@@ -383,7 +386,6 @@ this.eqBars[i] += (target - this.eqBars[i]) * 0.28;
 ctx.fillStyle = isFullHype ? 'rgba(255, 215, 0, 0.45)' : 'rgba(255, 255, 255, 0.28)';
 ctx.fillRect(startX + i * barWidth + 2, baseY - this.eqBars[i], Math.max(2, barWidth - 4), this.eqBars[i]);
 }
-// Вспышки камер
 for (let i = this.camFlashes.length - 1; i >= 0; i--) {
 const f = this.camFlashes[i];
 const fg = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, f.radius);
@@ -608,7 +610,7 @@ shopDrawer.style.display = 'none';
 });
 function renderShopItems(tabId) {
 shopList.innerHTML = '';
-const titles = { crib: '🏠 Недвижимость', music: '📻 Аппаратура', style: '👕 Тачки и Стиль', battle: '👄 Баттлы', girls: '👩 Тусовка' };
+const titles = { crib: '🏠 Недвижимость', music: '📻 Аппаратура', style: '🚘 Тачки и Стиль', battle: '👄 Баттлы', girls: '👩 Тусовка' };
 uiRefs.shopTitle.textContent = titles[tabId] || 'Меню';
 for (const key in state.items) {
 const item = state.items[key];
@@ -647,7 +649,6 @@ item.level += 1;
 state.fans += item.level * 6;
 recalcStats(state);
 saveState();
-// Плавный визуальный переход со старого объекта на новый при первой покупке
 if (wasZero && item.isUpgradeStage) {
 const w = canvas.width;
 const h = canvas.height;
@@ -758,21 +759,15 @@ else drawOldFn(1, 1);
 return;
 }
 const t = m.anim;
-// Первая половина (0..0.5): старый объект сжимается, вспыхивает белым и растворяется
 if (t < 0.5) {
 const p = t / 0.5;
-const alpha = 1 - p;
-const scale = 1 - p * 0.25;
-drawOldFn(alpha, scale);
+drawOldFn(1 - p, 1 - p * 0.25);
 }
-// Вторая половина (0.5..1.0): новый объект выпрыгивает с эффектом пружины
 if (t >= 0.4) {
 const p = Math.min(1, (t - 0.4) / 0.6);
-// Эффект пружины (overshoot)
 const springScale = 1 + Math.sin(p * Math.PI) * 0.18 - (1 - p) * 0.35;
 drawNewFn(p, springScale);
 }
-// Золотое сияние перехода в центре объекта
 const glowAlpha = Math.sin(t * Math.PI) * 0.85;
 const rad = 70 + Math.sin(t * Math.PI) * 80;
 const grad = ctx.createRadialGradient(centerX, centerY, 5, centerX, centerY, rad);
@@ -793,7 +788,7 @@ BeatAudio.pulse *= 0.88;
 rapperJump *= 0.84;
 MorphFX.update();
 ctx.clearRect(0, 0, w, h);
-// 1. Новый фон (пустырь и улица)
+// 1. Фон
 if (bgImg.complete && bgImg.naturalWidth > 0) {
 const scale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
 const bw = bgImg.naturalWidth * scale;
@@ -806,12 +801,11 @@ ctx.fillRect(0, 0, w, h);
 // 2. Эквалайзер, свечение хайпа и вспышки
 const isFullHype = state.energy >= 90;
 SceneFX.render(ctx, w, h, BeatAudio.pulse, isFullHype);
-// 3. ДОМ (Слева на участке)
+// 3. ДОМ
 const houseX = w * 0.24;
 const houseY = h * 0.49;
 drawMorphingObject(
 'house',
-// Старый дом (с вырезанным белым фоном)
 (alpha, scale) => {
 if (!sprites.houseOld.ready) return;
 ctx.save();
@@ -821,7 +815,6 @@ const hh = hw * (sprites.houseOld.canvas.height / sprites.houseOld.canvas.width)
 ctx.drawImage(sprites.houseOld.canvas, houseX - hw * 0.45, houseY - hh * 0.55, hw, hh);
 ctx.restore();
 },
-// Новый кирпичный дом (мягко вписан в участок)
 (alpha, scale) => {
 if (!sprites.houseNew.complete || sprites.houseNew.naturalWidth === 0) return;
 ctx.save();
@@ -837,12 +830,11 @@ ctx.restore();
 houseX,
 houseY
 );
-// 4. МАШИНА (Справа на парковке)
+// 4. МАШИНА
 const carX = w * 0.72;
 const carY = h * 0.62;
 drawMorphingObject(
 'car',
-// Старая ржавая машина
 (alpha, scale) => {
 if (!sprites.carOld.complete || sprites.carOld.naturalWidth === 0) return;
 ctx.save();
@@ -855,7 +847,6 @@ ctx.clip();
 ctx.drawImage(sprites.carOld, carX - cw * 0.5, carY - ch * 0.45, cw, ch);
 ctx.restore();
 },
-// Новый Майбах (с вырезанным белым фоном)
 (alpha, scale) => {
 if (!sprites.carNew.ready) return;
 ctx.save();
@@ -868,7 +859,7 @@ ctx.restore();
 carX,
 carY
 );
-// 5. ПЕРСОНАЖ (В центре, качает под бит и прыгает при тапе)
+// 5. ПЕРСОНАЖ
 const bounceY = Math.sin(Date.now() * 0.008) * 4 - BeatAudio.pulse * 10 - rapperJump * 26;
 const tilt = Math.sin(Date.now() * 0.006) * 0.03 + (rapperJump > 0.1 ? Math.sin(rapperJump * 10) * 0.05 : 0);
 const scaleX = 1 + BeatAudio.pulse * 0.035;
@@ -884,12 +875,11 @@ const rh = rw * (sprites.rapper.canvas.height / sprites.rapper.canvas.width) * s
 ctx.drawImage(sprites.rapper.canvas, -rw * 0.5, -rh * 0.5, rw, rh);
 ctx.restore();
 }
-// 6. МИКРОФОН (Рядом с рэпером)
+// 6. МИКРОФОН
 const micX = w * 0.63;
 const micY = h * 0.65 + bounceY * 0.45;
 drawMorphingObject(
 'mic',
-// Старый обмотанный микрофон
 (alpha, scale) => {
 if (!sprites.micOld.ready) return;
 ctx.save();
@@ -899,7 +889,6 @@ const mh = mw * (sprites.micOld.canvas.height / sprites.micOld.canvas.width);
 ctx.drawImage(sprites.micOld.canvas, micX - mw * 0.5, micY - mh * 0.45, mw, mh);
 ctx.restore();
 },
-// Новый золотой микрофон с поп-фильтром
 (alpha, scale) => {
 if (!sprites.micNew.ready) return;
 ctx.save();
@@ -912,7 +901,7 @@ ctx.restore();
 micX,
 micY
 );
-// 7. Частицы переходов и разлетающиеся купюры
+// 7. Частицы и купюры
 MorphFX.renderParticles(ctx);
 SceneFX.renderBills(ctx);
 requestAnimationFrame(gameLoop);
