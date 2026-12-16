@@ -3,15 +3,15 @@
 
   const SAVE_KEY = 'rapStarDOMV7';
 
-  const ASSET_PATHS = {
-    bg: 'bg-street.png',
-    rapper: 'rapper-new.png',
-    micOld: 'mic-old.png',
-    micNew: 'mic-new.png',
-    houseOld: 'house-old.png',
-    houseNew: 'house-new.png',
-    carOld: 'car-old.png',
-    carNew: 'car-new.png'
+  const ASSET_CANDIDATES = {
+    bg: ['bg-street.png', 'bg_street.png', 'bg-street.jpg'],
+    rapper: ['rapper-new.png', 'rapper_new.png', 'Rapper-new.png'],
+    micOld: ['mic-old.png', 'Mic-old.png', 'mic_old.png', 'mic-old.jpg', 'mic-old.webp'],
+    micNew: ['mic-new.png', 'Mic-new.png', 'mic_new.png'],
+    houseOld: ['house-old.png', 'House-old.png', 'house_old.png'],
+    houseNew: ['house-new.png', 'House-new.png', 'house_new.png'],
+    carOld: ['car-old.png', 'Car-old.png', 'car_old.png', 'car-old.jpg', 'car-old.webp'],
+    carNew: ['car-new.png', 'Car-new.png', 'car_new.png']
   };
 
   function createDefaultState() {
@@ -183,7 +183,7 @@
     return passive;
   }
 
-  // --- IMAGE CUTOUT & BLENDING ---
+  // --- IMAGE CUTOUT & FALLBACKS ---
 
   function cropCanvasToContent(srcCanvas, pad) {
     const w = srcCanvas.width;
@@ -366,16 +366,15 @@
       nextAlpha[i] = data[i * 4 + 3];
     }
     for (let y = 1; y < h - 1; y += 1) {
-      for (let x = 1; x < w - 1; x += 1) {
-        const idx = y * w + x;
-        const a = data[idx * 4 + 3];
-        if (a === 0) continue;
-
-        let zeroNeighbors = 0;
-        if (data[(idx - 1) * 4 + 3] === 0) zeroNeighbors += 1;
-        if (data[(idx + 1) * 4 + 3] === 0) zeroNeighbors += 1;
-        if (data[(idx - w) * 4 + 3] === 0) zeroNeighbors += 1;
-        if (data[(idx + w) * 4 + 3] === 0) zeroNeighbors += 1;
+for (let x = 1; x < w - 1; x += 1) {
+const idx = y * w + x;
+const a = data[idx * 4 + 3];
+if (a === 0) continue;
+let zeroNeighbors = 0;
+if (data[(idx - 1) * 4 + 3] === 0) zeroNeighbors += 1;
+if (data[(idx + 1) * 4 + 3] === 0) zeroNeighbors += 1;
+if (data[(idx - w) * 4 + 3] === 0) zeroNeighbors += 1;
+if (data[(idx + w) * 4 + 3] === 0) zeroNeighbors += 1;
 if (zeroNeighbors > 0) {
 const p = idx * 4;
 const lum = (data[p] + data[p + 1] + data[p + 2]) / 3;
@@ -453,16 +452,106 @@ data[p + 3] = 0;
 ctx.putImageData(imgData, 0, 0);
 return cropCanvasToContent(base, 4);
 }
+function createFallbackOldMic() {
+const c = document.createElement('canvas');
+c.width = 120;
+c.height = 260;
+const g = c.getContext('2d');
+// Tripod base
+g.strokeStyle = '#2d3436';
+g.lineWidth = 7;
+g.lineCap = 'round';
+g.beginPath();
+g.moveTo(60, 225);
+g.lineTo(22, 252);
+g.moveTo(60, 225);
+g.lineTo(98, 252);
+g.moveTo(60, 225);
+g.lineTo(60, 255);
+g.stroke();
+// Stand pole
+g.fillStyle = '#3d4450';
+g.fillRect(56, 65, 8, 162);
+// Old black dynamic mic
+g.fillStyle = '#1e2229';
+g.beginPath();
+g.roundRect(47, 34, 26, 40, 8);
+g.fill();
+g.fillStyle = '#636e72';
+g.beginPath();
+g.arc(60, 28, 17, 0, Math.PI * 2);
+g.fill();
+return c;
+}
+function createFallbackOldCar() {
+const c = document.createElement('canvas');
+c.width = 320;
+c.height = 140;
+const g = c.getContext('2d');
+// Rusty body
+g.fillStyle = '#7f5539';
+g.beginPath();
+g.roundRect(22, 62, 276, 46, 12);
+g.fill();
+g.fillStyle = '#9c6644';
+g.beginPath();
+g.roundRect(68, 30, 165, 38, 14);
+g.fill();
+// Windows
+g.fillStyle = '#3d5a80';
+g.fillRect(80, 38, 62, 22);
+g.fillRect(152, 38, 68, 22);
+// Rust patches
+g.fillStyle = '#582f0e';
+g.beginPath();
+g.arc(125, 86, 14, 0, Math.PI * 2);
+g.arc(235, 82, 11, 0, Math.PI * 2);
+g.fill();
+// Wheels
+g.fillStyle = '#1a1d24';
+g.beginPath();
+g.arc(82, 110, 22, 0, Math.PI * 2);
+g.arc(238, 110, 22, 0, Math.PI * 2);
+g.fill();
+g.fillStyle = '#95a5a6';
+g.beginPath();
+g.arc(82, 110, 10, 0, Math.PI * 2);
+g.arc(238, 110, 10, 0, Math.PI * 2);
+g.fill();
+return c;
+}
 const assets = {};
+const missingAssets = new Array();
 let assetsReady = false;
-function loadAllAssets() {
-const keys = Object.keys(ASSET_PATHS);
-let loaded = 0;
+function loadImageWithCandidates(candidates) {
 return new Promise((resolve) => {
-keys.forEach((key) => {
+let idx = 0;
+function tryNext() {
+if (idx >= candidates.length) {
+resolve(null);
+return;
+}
 const img = new Image();
 img.crossOrigin = 'anonymous';
-img.onload = () => {
+const url = candidates[idx] + '?v=11';
+idx += 1;
+img.onload = () => resolve(img);
+img.onerror = () => tryNext();
+img.src = url;
+}
+tryNext();
+});
+}
+function loadAllAssets() {
+const keys = Object.keys(ASSET_CANDIDATES);
+const promises = keys.map((key) =>
+loadImageWithCandidates(ASSET_CANDIDATES[key]).then((img) => {
+if (!img) {
+missingAssets.push(ASSET_CANDIDATES[key][0]);
+if (key === 'micOld') assets[key] = createFallbackOldMic();
+if (key === 'carOld') assets[key] = createFallbackOldCar();
+return;
+}
 if (key === 'bg') {
 assets[key] = img;
 } else if (key === 'rapper') {
@@ -487,21 +576,10 @@ distThresh: 55,
 lightThresh: 222
 });
 }
-loaded += 1;
-if (loaded >= keys.length) {
+})
+);
+return Promise.all(promises).then(() => {
 assetsReady = true;
-resolve();
-}
-};
-img.onerror = () => {
-loaded += 1;
-if (loaded >= keys.length) {
-assetsReady = true;
-resolve();
-}
-};
-img.src = ASSET_PATHS[key];
-});
 });
 }
 // --- WEB AUDIO SYNTHESIZER ---
@@ -1047,15 +1125,15 @@ ctx.drawImage(sprite, dx, dy, dw, dh);
 ctx.restore();
 }
 if (t <= 0) {
-drawSingle(oldSprite || newSprite, oldBox, 1, 1);
+drawSingle(oldSprite, oldBox, 1, 1);
 } else if (t >= 1) {
 const pop = 1 + Math.sin(morph.flash * Math.PI) * 0.08;
-drawSingle(newSprite || oldSprite, newBox, 1, pop);
+drawSingle(newSprite, newBox, 1, pop);
 } else {
 const oldScale = 1 - t * 0.15;
 const newScale = 0.82 + t * 0.18 + Math.sin(t * Math.PI) * 0.08;
 drawSingle(oldSprite, oldBox, 1 - t, oldScale);
-drawSingle(newSprite || oldSprite, newBox, t, newScale);
+drawSingle(newSprite, newBox, t, newScale);
 }
 if (morph.flash > 0.01) {
 ctx.save();
@@ -1107,15 +1185,15 @@ assets.houseNew,
 morphState.house,
 {
 cx: w * 0.25,
-bottomY: h * 0.585,
-maxW: w * 0.46,
-maxH: h * 0.25
+bottomY: h * 0.59,
+maxW: w * 0.48,
+maxH: h * 0.26
 },
 {
 cx: w * 0.30,
-bottomY: h * 0.64,
-maxW: w * 0.64,
-maxH: h * 0.36
+bottomY: h * 0.645,
+maxW: w * 0.65,
+maxH: h * 0.37
 },
 {
 offsetY: 6,
